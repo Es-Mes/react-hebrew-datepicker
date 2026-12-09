@@ -8,6 +8,52 @@ export const extractDateDigits = (text) => (
   String(text ?? "").replace(/\D/g, "").slice(0, DATE_INPUT_MAX_DIGITS)
 );
 
+const dayTensDigit = (d) => d >= 0 && d <= 3;
+const monthTensDigit = (d) => d === 0 || d === 1;
+
+/** Whether `digit` may be appended to partial DDMMYYYY `digits`. */
+export const canAppendDateDigit = (digits, digitChar) => {
+  const d = parseInt(digitChar, 10);
+  if (Number.isNaN(d)) return false;
+  const len = digits.length + 1;
+  const next = digits + digitChar;
+
+  if (len === 1) {
+    return dayTensDigit(d);
+  }
+  if (len === 2) {
+    const day = parseInt(next.slice(0, 2), 10);
+    return day >= 1 && day <= 31;
+  }
+  if (len === 3) {
+    return monthTensDigit(d);
+  }
+  if (len === 4) {
+    const month = parseInt(next.slice(2, 4), 10);
+    return month >= 1 && month <= 12;
+  }
+  if (len >= 5 && len <= 7) {
+    return true;
+  }
+  if (len === 8) {
+    const day = parseInt(next.slice(0, 2), 10);
+    const month = parseInt(next.slice(2, 4), 10);
+    const year = parseInt(next.slice(4, 8), 10);
+    return year >= 1 && isoFromParts(day, month, year) !== null;
+  }
+  return false;
+};
+
+/** Build longest valid DDMMYYYY prefix from a digit string. */
+export const normalizeDateDigits = (rawDigits) => {
+  let result = "";
+  for (const ch of rawDigits) {
+    if (!canAppendDateDigit(result, ch)) break;
+    result += ch;
+  }
+  return result.slice(0, DATE_INPUT_MAX_DIGITS);
+};
+
 /**
  * Formats digit stream as DD/MM/YYYY; inserts "/" after day and month (no manual slashes).
  */
@@ -43,7 +89,7 @@ export const getMaskGhostSuffix = (digits) => {
   return MASK_SLOTS.slice(startAt).join("");
 };
 
-const isoFromParts = (day, month, year) => {
+export const isoFromParts = (day, month, year) => {
   const g = new Date(year, month - 1, day, 12, 0, 0, 0);
   if (Number.isNaN(g.getTime())) return null;
   if (g.getFullYear() !== year || g.getMonth() !== month - 1 || g.getDate() !== day) return null;

@@ -6,10 +6,12 @@ import './HebrewDatePicker.css';
 import CalendarPopup from "./CalendarPopup";
 import { isIsoDisabled, isoToLocalDate } from "./dateUtils";
 import {
+  canAppendDateDigit,
   extractDateDigits,
   formatDdMmYyyyInput,
   getMaskGhostSuffix,
   isoToDraftDigits,
+  normalizeDateDigits,
   parseDigitsToIso,
   parseTypedGregorianDate,
 } from "./dateInputMask";
@@ -232,10 +234,28 @@ const HebrewDatePicker = ({
   };
 
   const handleInputChange = (event) => {
-    applyDraftDigits(extractDateDigits(event.target.value));
+    const raw = extractDateDigits(event.target.value);
+    if (raw.length <= draftDigits.length) {
+      applyDraftDigits(raw);
+      return;
+    }
+    if (raw.startsWith(draftDigits)) {
+      let next = draftDigits;
+      for (const ch of raw.slice(draftDigits.length)) {
+        if (!canAppendDateDigit(next, ch)) break;
+        next += ch;
+      }
+      applyDraftDigits(next);
+      return;
+    }
+    applyDraftDigits(normalizeDateDigits(raw));
   };
 
   const handleInputKeyDown = (event) => {
+    if (/^\d$/.test(event.key) && !canAppendDateDigit(draftDigits, event.key)) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === "Backspace" || event.key === "Delete") {
       event.preventDefault();
       if (draftDigits.length > 0) {
