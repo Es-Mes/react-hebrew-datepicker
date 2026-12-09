@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-09
+
+### Added
+- Mouse-wheel month navigation on the day grid
+- Hebrew and Gregorian month/year pickers stay open until both month and year are chosen
+- Keyboard date entry with `DD/MM/YYYY` mask, live template hint, and validation while typing
+- Accessibility: `aria-label` on calendar and month controls, dialog focus trap, arrow keys on days, `Enter` / `Escape`, `ArrowDown` opens calendar
+- New `labels` keys: `placeholderKeyboard`, `openCalendar`, `chooseMonthYear`, `chooseGregorianMonthYear`, `calendarDialog`, `dayGrid`
+- Shared `MonthYearPicker` overlay for Hebrew and Gregorian pickers
+- `dateUtils.js`, `dateInputMask.js` for ISO conversion and masked input
+
+### Changed
+- Input is editable (no longer `readOnly`); displayed value stays Hebrew when not focused
+- README and demo highlight 1.2 keyboard and accessibility features
+
+### Fixed
+- Hebrew day → ISO uses local calendar dates (no off-by-one from `toISOString` UTC)
+- Day selection and «Today» match the chosen Hebrew date
+- `hebrewDayToIso` used wrong day index (`day + 1`)
+- Backspace works in the date mask; refocus selects all for quick replacement
+- Mask ghost hidden when the date is complete
+
 ## [1.1.3] - 2026-09-17
 
 ### Added

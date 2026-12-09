@@ -50,6 +50,26 @@
   color: #1d4ed8 !important;
 }
 
+.header-highlight-12 {
+  color: #047857 !important;
+}
+
+.header-highlight-secondary {
+  margin: -0.75rem 0 1.5rem 0 !important;
+  font-size: 0.95rem !important;
+  font-weight: 500;
+  color: #374151 !important;
+}
+
+.header-highlight-secondary code {
+  font-size: 0.88em;
+}
+
+.demo-section-12 {
+  border-color: #6ee7b7;
+  box-shadow: 0 4px 24px rgba(16, 185, 129, 0.14);
+}
+
 .links {
   display: flex;
   gap: 1rem;
@@ -135,6 +155,14 @@
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.01em;
+}
+
+.new-badge-12 {
+  background: #059669;
+}
+
+.new-badge-muted {
+  background: #4b5563;
 }
 
 .demo-section h2 {

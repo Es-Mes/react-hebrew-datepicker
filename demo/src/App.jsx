@@ -37,14 +37,18 @@ function App() {
   const [externalLabelDate, setExternalLabelDate] = useState('')
   const [requiredDate, setRequiredDate] = useState(todayIso)
   const [englishLabelsDate, setEnglishLabelsDate] = useState('')
+  const [keyboardDate, setKeyboardDate] = useState('')
 
   return (
     <div className="app">
       <header className="app-header">
         <h1>React Hebrew DatePicker Demo</h1>
         <p>דמו לקומפוננטת בוחר התאריכים העברי</p>
-        <p className="header-highlight">
-          חדש ב־1.1: תצוגה משותפת עברי + לועזי — הדרך המומלצת להציג את הלוח
+        <p className="header-highlight header-highlight-12">
+          חדש ב־1.2: מקלדת, נגישות, הקלדה DD/MM/YYYY, גלילת חודשים ולוח משופר לטפסים ציבוריים
+        </p>
+        <p className="header-highlight-secondary">
+          מומלץ גם מ־1.1: <code>showGregorian</code> — תצוגה משותפת עברי + לועזי בכל תא
         </p>
         <div className="links">
           <a href="https://www.npmjs.com/package/react-hebrew-datepicker" target="_blank" rel="noopener noreferrer">
@@ -60,15 +64,37 @@ function App() {
       </header>
 
       <main className="app-main">
+        <section className="demo-section demo-section-featured demo-section-12">
+          <div className="section-heading">
+            <span className="new-badge new-badge-12">חדש ב־1.2</span>
+            <h2>מקלדת ונגישות</h2>
+          </div>
+          <p>
+            נסו: הקלדה בפורמט <strong dir="ltr">DD/MM/YYYY</strong> (רק ספרות, קווים אוטומטיים, תבנית
+            ברקע), בחירה מחודשת בפוקוס בלי למחוק ידנית, חצים בימים, <code>Escape</code> לסגירה,
+            גלילת עכבר על הימים להחלפת חודש, ובוחר חודש+שנה (עברי ולועזי) שנסגר רק אחרי שתי בחירות.
+          </p>
+          <div className="demo-container">
+            <HebrewDatePicker
+              name="keyboardDate"
+              value={keyboardDate}
+              onChange={(event) => setKeyboardDate(event.target.value)}
+              label="תאריך — מקלדת / עכבר / נגישות"
+              showGregorian
+              usePortal
+            />
+            <SelectedDate value={keyboardDate} />
+          </div>
+        </section>
+
         <section className="demo-section demo-section-featured">
           <div className="section-heading">
-            <span className="new-badge">חדש ב־1.1</span>
+            <span className="new-badge new-badge-muted">מומלץ</span>
             <h2>תצוגה משותפת — עברי + לועזי</h2>
           </div>
           <p>
-            זה הפיצ׳ר המרכזי של הגרסה: רשת עברית, מספר לועזי בכל תא, ופס חודש/שנה לועזיים.
-            מופעל עם <code>showGregorian</code>. כבוי כברירת מחדל כדי לא לשנות לוחות קיימים —
-            בטפסים חדשים מומלץ להפעיל אותו.
+            רשת עברית, מספר לועזי בכל תא, ופס חודש/שנה לועזיים — <code>showGregorian</code>.
+            כבוי כברירת מחדל כדי לא לשנות לוחות קיימים; בטפסים חדשים מומלץ יחד עם יכולות 1.2.
           </p>
           <div className="demo-container">
             <HebrewDatePicker
@@ -214,10 +240,14 @@ function App() {
               label="Appointment date"
               labels={{
                 placeholder: 'Select a Hebrew date',
+                placeholderKeyboard: 'DD/MM/YYYY',
                 today: 'Today',
                 clear: 'Clear',
                 nextMonth: 'Next month',
                 prevMonth: 'Previous month',
+                openCalendar: 'Open calendar',
+                chooseMonthYear: 'Choose Hebrew month and year',
+                chooseGregorianMonthYear: 'Choose Gregorian month and year',
               }}
             />
             <SelectedDate value={englishLabelsDate} emptyLabel="none" />

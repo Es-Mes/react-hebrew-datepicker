@@ -20,16 +20,39 @@ A beautiful and functional Hebrew date picker component for React with full Hebr
 
 ## New in 1.2 / חדש ב־1.2
 
-- **Mouse wheel** on the day grid changes month (scroll up / down).
-- **Month + year picker** stays open until you choose both a month and a year (in any order), or click outside / press `Escape`.
-- **Keyboard date entry** — focus the field and type **day → month → year** (`12/04/2026`); slashes are inserted automatically; value stored as ISO; Hebrew display when not focused.
-- **Accessibility** — `aria-label` on the calendar button and month arrows; dialog focus trap; arrow keys between days; `Enter` to select; `Escape` to close; `ArrowDown` on the field opens the calendar.
+**For new forms, use 1.2** — keyboard-friendly, accessible, and safer for public-sector forms.  
+**לטפסים חדשים מומלץ 1.2:** מקלדת, נגישות, והקלדה מבוקרת.
+
+- **Mouse wheel** — scroll the day grid to move to the previous / next Hebrew month.
+- **Month + year picker** (Hebrew header and Gregorian bar) — stays open until **both** month and year are chosen; also closes on outside click or `Escape`.
+- **Keyboard date entry** — type **day → month → year** (`DD/MM/YYYY`); slashes are added automatically; invalid days/months/dates are blocked while typing; on blur the value is stored as ISO; Hebrew display when not focused; refocusing selects the current value so the next key replaces it.
+- **Accessibility** — named icon and month buttons; dialog with focus trap; arrow keys between days; `Enter` to select; `Escape` to close and restore focus; `ArrowDown` on the field opens the calendar.
+- **Correct local dates** — Hebrew day selection and «Today» no longer shift by timezone when converting to ISO.
+
+### Keyboard entry / הקלדה מהמקלדת
+
+1. Tab or click into the field (display shows Hebrew; edit mode uses `DD/MM/YYYY` with a live mask).
+2. Type digits only, e.g. `12042026` → `12/04/2026`.
+3. Press `Enter` or leave the field — `onChange` receives ISO `YYYY-MM-DD`.
+4. Open the grid with the calendar button or `ArrowDown`.
+
+### Accessibility checklist / נגישות (בקצרה)
+
+| Action | Keys |
+|--------|------|
+| Open calendar | Calendar button, or `ArrowDown` on the field |
+| Move between days | Arrow keys |
+| Select day | `Enter` or Space |
+| Close without saving | `Escape` |
+| Move between controls | `Tab` (trapped inside the open dialog) |
+
+Override strings with `labels.openCalendar`, `chooseMonthYear`, `chooseGregorianMonthYear`, `calendarDialog`, `dayGrid`, `placeholderKeyboard`, etc.
 
 ## Recommended from 1.1 / מומלץ מגרסה 1.1
 
-**Starting in 1.1, use the shared Hebrew + Gregorian calendar for new forms.**  
+**Also enable the shared Hebrew + Gregorian calendar (`showGregorian`) for new forms.**  
 
-מגרסה **1.1** מומלץ להציג לוח משותף: רשת עברית, מספר לועזי בכל תא, ופס חודש/שנה לועזיים.
+מגרסה **1.1** מומלץ להציג לוח משותף: רשת עברית, מספר לועזי בכל תא, ופס חודש/שנה לועזיים — יחד עם יכולות **1.2**.
 
 Enable it with `showGregorian`. The default stays `false` so existing 1.0 calendars keep their look.
 
@@ -53,7 +76,7 @@ Enable it with `showGregorian`. The default stays `false` so existing 1.0 calend
 - 🌐 **RTL by default** - `dir` also applies to the portal popup
 - 🎯 **TypeScript Support** - Definitions include all public props
 - 🎪 **Portal Support** - Optional rendering outside overflow containers
-- ⌨️ **Keyboard & a11y (1.2)** — ISO typing, calendar keyboard navigation, WCAG-friendly control names (`labels.openCalendar`, etc.)
+- ⌨️ **Keyboard & a11y (1.2)** — `DD/MM/YYYY` masked typing, calendar keyboard navigation, WCAG-friendly control names (`labels.openCalendar`, etc.)
 
 ## Installation / התקנה
 
@@ -301,6 +324,14 @@ Required field that must not be cleared after a date is chosen:
 Without `minDate` / `maxDate`, the year picker stays at ±30 around the displayed year (same as 1.0.x).
 
 The calendar opens below the field when there is room, and above when there is not. If neither side has enough space, the popup stays in the viewport and the day grid scrolls. Use `usePortal` inside a Drawer / `overflow: hidden` parent.
+
+### Deploying the demo / פרסום הדמו
+
+```bash
+npm run deploy:demo
+```
+
+Builds the library and the Vite demo site (GitHub Pages). After a release, run this so the [live demo](https://es-mes.github.io/react-hebrew-datepicker/) matches the published npm version.
 
 ## Dependencies / תלויות
 
