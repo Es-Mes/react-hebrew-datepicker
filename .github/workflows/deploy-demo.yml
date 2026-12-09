@@ -1,12 +1,10 @@
 name: Build and Deploy Demo
 
 on:
-  # הפעלה אוטומטית בכל push לענף main או tag חדש
+  # פריסת הדמו רק מ-main (תגי גרסה לא מפריסים — מונע כשל מ-rules של github-pages)
   push:
     branches: [ main ]
-    tags:
-      - 'v*'
-  
+
   # אפשרות להפעיל ידנית
   workflow_dispatch:
 
