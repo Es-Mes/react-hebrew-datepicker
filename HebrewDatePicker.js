@@ -14,7 +14,7 @@ import {
 
 const DEFAULT_LABELS = {
   placeholder: "בחר תאריך עברי",
-  placeholderKeyboard: "יום/חודש/שנה  __/__/____",
+  placeholderKeyboard: "DD/MM/YYYY",
   today: "היום",
   clear: "נקה",
   nextMonth: "חודש הבא",
