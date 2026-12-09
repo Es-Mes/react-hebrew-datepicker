@@ -56,7 +56,7 @@ export interface HebrewDatePickerProps {
 
 export interface DatePickerLabels {
     placeholder?: string;
-    /** Shown while the field is focused for ISO keyboard entry */
+    /** Shown while editing (default hints at DD/MM/YYYY with auto slashes) */
     placeholderKeyboard?: string;
     today?: string;
     clear?: string;

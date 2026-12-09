@@ -4,11 +4,17 @@ import { IoCalendarOutline } from "react-icons/io5";
 import { HDate } from "@hebcal/core";
 import './HebrewDatePicker.css';
 import CalendarPopup from "./CalendarPopup";
-import { isIsoDisabled, parseIsoDate } from "./dateUtils";
+import { isIsoDisabled } from "./dateUtils";
+import {
+  extractDateDigits,
+  formatDdMmYyyyInput,
+  isoToDdMmYyyyEdit,
+  parseTypedGregorianDate,
+} from "./dateInputMask";
 
 const DEFAULT_LABELS = {
   placeholder: "בחר תאריך עברי",
-  placeholderKeyboard: "YYYY-MM-DD",
+  placeholderKeyboard: "יום/חודש/שנה  __/__/____",
   today: "היום",
   clear: "נקה",
   nextMonth: "חודש הבא",
@@ -144,7 +150,7 @@ const HebrewDatePicker = ({
   const rootRef = useRef(null);
   const [themeStyle, setThemeStyle] = useState({});
   const [isEditing, setIsEditing] = useState(false);
-  const [draftIso, setDraftIso] = useState("");
+  const [draftEditText, setDraftEditText] = useState("");
 
   const [transitionDirection, setTransitionDirection] = useState("forward");
 
@@ -193,14 +199,14 @@ const HebrewDatePicker = ({
     }
   }, [allowClear, isControlled, onChange]);
 
-  const commitIsoInput = useCallback((text) => {
-    const trimmed = text.trim();
-    if (!trimmed) {
+  const commitDateInput = useCallback((text) => {
+    const digits = extractDateDigits(text);
+    if (!digits.length) {
       if (!allowClear) return true;
       handleDateChange({ target: { name, value: "" } });
       return true;
     }
-    const iso = parseIsoDate(trimmed);
+    const iso = parseTypedGregorianDate(text);
     if (!iso || isIsoDisabled(iso, minDate, maxDate, isDateDisabled)) {
       return false;
     }
@@ -210,19 +216,29 @@ const HebrewDatePicker = ({
 
   const handleInputFocus = () => {
     setIsEditing(true);
-    setDraftIso(currentValue || "");
+    setDraftEditText(isoToDdMmYyyyEdit(currentValue));
   };
 
   const handleInputBlur = () => {
-    commitIsoInput(draftIso);
+    commitDateInput(draftEditText);
     setIsEditing(false);
+  };
+
+  const handleInputChange = (event) => {
+    const digits = extractDateDigits(event.target.value);
+    const formatted = formatDdMmYyyyInput(digits);
+    setDraftEditText(formatted);
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (el) el.setSelectionRange(formatted.length, formatted.length);
+    });
   };
 
   const handleInputKeyDown = (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
       if (isEditing) {
-        commitIsoInput(draftIso);
+        commitDateInput(draftEditText);
         setIsEditing(false);
         inputRef.current?.blur();
       }
@@ -234,7 +250,7 @@ const HebrewDatePicker = ({
       return;
     }
     if (event.key === "Escape") {
-      setDraftIso(currentValue || "");
+      setDraftEditText(isoToDdMmYyyyEdit(currentValue));
       setIsEditing(false);
     }
   };
@@ -359,12 +375,13 @@ const HebrewDatePicker = ({
           inputMode="numeric"
           value={
             isEditing
-              ? draftIso
+              ? draftEditText
               : currentValue
                 ? formatHebrewDate(selectedHDate)
                 : ""
           }
           placeholder={isEditing ? mergedLabels.placeholderKeyboard : mergedLabels.placeholder}
+          dir={isEditing ? "ltr" : dir}
           style={{
             padding: 10,
             borderRadius: 5,
@@ -374,8 +391,9 @@ const HebrewDatePicker = ({
             fontWeight: "bold",
             cursor: disabled ? "not-allowed" : "text",
             border: "1px solid var(--rhdp-border, #ccc)",
+            textAlign: isEditing ? "left" : undefined,
           }}
-          onChange={(event) => setDraftIso(event.target.value)}
+          onChange={handleInputChange}
           onFocus={handleInputFocus}
           onBlur={handleInputBlur}
           onKeyDown={handleInputKeyDown}

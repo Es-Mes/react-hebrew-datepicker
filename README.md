@@ -22,7 +22,7 @@ A beautiful and functional Hebrew date picker component for React with full Hebr
 
 - **Mouse wheel** on the day grid changes month (scroll up / down).
 - **Month + year picker** stays open until you choose both a month and a year (in any order), or click outside / press `Escape`.
-- **Keyboard ISO entry** — focus the field and type `YYYY-MM-DD`; display switches to Hebrew when not focused.
+- **Keyboard date entry** — focus the field and type **day → month → year** (`12/04/2026`); slashes are inserted automatically; value stored as ISO; Hebrew display when not focused.
 - **Accessibility** — `aria-label` on the calendar button and month arrows; dialog focus trap; arrow keys between days; `Enter` to select; `Escape` to close; `ArrowDown` on the field opens the calendar.
 
 ## Recommended from 1.1 / מומלץ מגרסה 1.1
