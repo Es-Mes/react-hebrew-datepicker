@@ -65,6 +65,8 @@ export interface DatePickerLabels {
     /** Accessible name for the calendar icon button */
     openCalendar?: string;
     chooseMonthYear?: string;
+    /** Accessible name for the Gregorian month/year bar (defaults to `chooseMonthYear`) */
+    chooseGregorianMonthYear?: string;
     calendarDialog?: string;
     dayGrid?: string;
     /** 12 Gregorian month names, January first */

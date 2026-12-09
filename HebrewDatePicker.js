@@ -15,6 +15,7 @@ const DEFAULT_LABELS = {
   prevMonth: "חודש קודם",
   openCalendar: "פתיחת לוח שנה",
   chooseMonthYear: "בחירת חודש ושנה",
+  chooseGregorianMonthYear: "בחירת חודש ושנה לועזיים",
   calendarDialog: "בחירת תאריך עברי",
   dayGrid: "ימי החודש",
 };

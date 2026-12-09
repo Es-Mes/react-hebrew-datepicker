@@ -8,6 +8,10 @@ import {
   isIsoDisabled,
   moveHebrewDay,
 } from "./dateUtils";
+import MonthYearPickerOverlay, {
+  emptyPickerTouched,
+  getSelectableYearList,
+} from "./MonthYearPicker";
 import "./HebrewDatePicker.css";
 
 const hebrewMonths = [
@@ -38,34 +42,7 @@ const hebrewNumber = (num) => {
 };
 
 const hebrewYearFromIso = (iso) => new HDate(new Date(`${iso}T12:00:00`)).getFullYear();
-
-const getSelectableYears = (currentYear, minDate, maxDate) => {
-  if (!minDate && !maxDate) {
-    return Array.from({ length: 60 }, (_, i) => currentYear - 30 + i);
-  }
-  const minYear = minDate ? hebrewYearFromIso(minDate) : currentYear - 30;
-  const maxYear = maxDate ? hebrewYearFromIso(maxDate) : currentYear + 30;
-  const years = [];
-  for (let year = minYear; year <= maxYear; year++) {
-    years.push(year);
-  }
-  return years;
-};
-
 const gregorianYearFromIso = (iso) => new Date(`${iso}T12:00:00`).getFullYear();
-
-const getSelectableGregorianYears = (currentYear, minDate, maxDate) => {
-  if (!minDate && !maxDate) {
-    return Array.from({ length: 60 }, (_, i) => currentYear - 30 + i);
-  }
-  const minYear = minDate ? gregorianYearFromIso(minDate) : currentYear - 30;
-  const maxYear = maxDate ? gregorianYearFromIso(maxDate) : currentYear + 30;
-  const years = [];
-  for (let year = minYear; year <= maxYear; year++) {
-    years.push(year);
-  }
-  return years;
-};
 
 const gregorianDateForHebrewDay = (day, month, year) => (
   new HDate(day, month, year).greg()
@@ -171,10 +148,10 @@ const CalendarPopup = ({
   }, [initialFocusDay, showMonthYearPicker, showGregorianPicker]);
 
   useEffect(() => {
-    if (showMonthYearPicker) {
-      setPickerTouched({ month: false, year: false });
+    if (showMonthYearPicker || showGregorianPicker) {
+      setPickerTouched(emptyPickerTouched());
     }
-  }, [showMonthYearPicker]);
+  }, [showMonthYearPicker, showGregorianPicker]);
 
   useEffect(() => {
     if (focusedDay == null) return;
@@ -254,12 +231,6 @@ const CalendarPopup = ({
     closeCalendar();
   };
 
-  const tryCloseMonthYearPicker = (nextTouched) => {
-    if (nextTouched.month && nextTouched.year) {
-      setShowMonthYearPicker(false);
-    }
-  };
-
   const dayKeyDelta = (key) => {
     const forward = dir === "rtl" ? -1 : 1;
     const back = dir === "rtl" ? 1 : -1;
@@ -312,10 +283,50 @@ const CalendarPopup = ({
     todayHDate.getFullYear()
   );
   const todayBlocked = isIsoDisabled(todayIso, minDate, maxDate, isDateDisabled);
-  const selectableYears = getSelectableYears(currentHDate.getFullYear(), minDate, maxDate);
+  const selectableYears = getSelectableYearList(
+    currentHDate.getFullYear(),
+    minDate,
+    maxDate,
+    hebrewYearFromIso,
+  );
   const focusGregorian = gregorianDateForHebrewDay(1, currentHDate.getMonth(), currentHDate.getFullYear());
-  const selectableGregorianYears = getSelectableGregorianYears(focusGregorian.getFullYear(), minDate, maxDate);
+  const selectableGregorianYears = getSelectableYearList(
+    focusGregorian.getFullYear(),
+    minDate,
+    maxDate,
+    gregorianYearFromIso,
+  );
   const gregorianBarLabel = formatGregorianBarLabel(currentHDate, gregorianMonths);
+  const chooseMonthYearLabel = labels.chooseMonthYear || "בחירת חודש ושנה";
+  const chooseGregorianMonthYearLabel = labels.chooseGregorianMonthYear || chooseMonthYearLabel;
+
+  const hebrewPickerMonths = hebrewMonths.map((monthName, i) => ({
+    id: i + 1,
+    label: monthName,
+    selected: currentHDate.getMonth() === i + 1,
+  }));
+  const hebrewPickerYears = selectableYears.map((year) => ({
+    id: year,
+    label: new HDate(1, 1, year).renderGematriya().split(" ").pop(),
+    selected: currentHDate.getFullYear() === year,
+    dataYear: year,
+  }));
+  const gregorianPickerMonths = gregorianMonths.map((monthName, monthIndex) => ({
+    id: monthIndex,
+    label: monthName,
+    selected: focusGregorian.getMonth() === monthIndex,
+    dataMonth: monthIndex,
+  }));
+  const gregorianPickerYears = selectableGregorianYears.map((year) => ({
+    id: year,
+    label: String(year),
+    selected: focusGregorian.getFullYear() === year,
+    dataYear: year,
+  }));
+
+  const applyGregorianMonthYear = (monthIndex, year) => {
+    setCurrentHDate(new HDate(new Date(year, monthIndex, 1, 12)));
+  };
 
   const openHebrewPicker = () => {
     setShowGregorianPicker(false);
@@ -325,11 +336,6 @@ const CalendarPopup = ({
   const openGregorianPicker = () => {
     setShowMonthYearPicker(false);
     setShowGregorianPicker((prev) => !prev);
-  };
-
-  const jumpToGregorianMonth = (monthIndex, year) => {
-    setCurrentHDate(new HDate(new Date(year, monthIndex, 1, 12)));
-    setShowGregorianPicker(false);
   };
 
   return (
@@ -439,6 +445,7 @@ const CalendarPopup = ({
               className="rhdp-gregorian-bar"
               onClick={openGregorianPicker}
               aria-expanded={showGregorianPicker}
+              aria-label={chooseGregorianMonthYearLabel}
             >
               {gregorianBarLabel}
               <FaCaretDown aria-hidden="true" />
@@ -448,133 +455,38 @@ const CalendarPopup = ({
 
         <div ref={calendarBodyRef} className="rhdp-calendar-body">
           {showMonthYearPicker && (
-            <div className="month-year-picker rhdp-month-year-overlay" role="group" aria-label={labels.chooseMonthYear || "בחירת חודש ושנה"}>
-              <div className="rhdp-month-year-column" style={{ direction: "rtl" }}>
-                {hebrewMonths.map((monthName, i) => (
-                  <button
-                    key={i + 1}
-                    type="button"
-                    className="rhdp-picker-item"
-                    onClick={() => {
-                      setCurrentHDate(new HDate(1, i + 1, currentHDate.getFullYear()));
-                      setPickerTouched((prev) => {
-                        const next = { ...prev, month: true };
-                        tryCloseMonthYearPicker(next);
-                        return next;
-                      });
-                    }}
-                    style={{
-                      padding: 6,
-                      cursor: "pointer",
-                      color: currentHDate.getMonth() === i + 1 ? "var(--rhdp-on-primary, white)" : "var(--rhdp-muted, #333)",
-                      backgroundColor: currentHDate.getMonth() === i + 1 ? "var(--rhdp-primary, #4da6ff)" : "transparent",
-                      borderRadius: 6,
-                      border: "none",
-                      width: "100%",
-                      textAlign: "inherit",
-                      font: "inherit",
-                    }}
-                  >
-                    {monthName}
-                  </button>
-                ))}
-              </div>
-              <div
-                ref={yearScrollRef}
-                className="rhdp-month-year-column"
-                style={{ direction: "rtl" }}
-              >
-                {selectableYears.map((year) => {
-                  const label = new HDate(1, 1, year).renderGematriya().split(" ").pop();
-                  return (
-                    <button
-                      key={year}
-                      type="button"
-                      data-year={year}
-                      className="rhdp-picker-item"
-                      onClick={() => {
-                        setCurrentHDate(new HDate(1, currentHDate.getMonth(), year));
-                        setPickerTouched((prev) => {
-                          const next = { ...prev, year: true };
-                          tryCloseMonthYearPicker(next);
-                          return next;
-                        });
-                      }}
-                      style={{
-                        padding: 6,
-                        cursor: "pointer",
-                        color: currentHDate.getFullYear() === year ? "var(--rhdp-on-primary, white)" : "var(--rhdp-muted, #333)",
-                        backgroundColor: currentHDate.getFullYear() === year ? "var(--rhdp-primary, #4da6ff)" : "transparent",
-                        borderRadius: 6,
-                        border: "none",
-                        width: "100%",
-                        textAlign: "inherit",
-                        font: "inherit",
-                      }}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <MonthYearPickerOverlay
+              ariaLabel={chooseMonthYearLabel}
+              months={hebrewPickerMonths}
+              years={hebrewPickerYears}
+              yearColumnRef={yearScrollRef}
+              onSelectMonth={(month) => {
+                setCurrentHDate(new HDate(1, month, currentHDate.getFullYear()));
+              }}
+              onSelectYear={(year) => {
+                setCurrentHDate(new HDate(1, currentHDate.getMonth(), year));
+              }}
+              onClose={() => setShowMonthYearPicker(false)}
+              onTouchedChange={setPickerTouched}
+            />
           )}
 
           {showGregorianPicker && (
-            <div className="month-year-picker rhdp-month-year-overlay">
-              <div ref={gregorianMonthScrollRef} className="rhdp-month-year-column" style={{ direction: "rtl" }}>
-                {gregorianMonths.map((monthName, monthIndex) => (
-                  <button
-                    key={monthName}
-                    type="button"
-                    data-month={monthIndex}
-                    className="rhdp-picker-item"
-                    onClick={() => jumpToGregorianMonth(monthIndex, focusGregorian.getFullYear())}
-                    style={{
-                      padding: 6,
-                      cursor: "pointer",
-                      color: focusGregorian.getMonth() === monthIndex ? "var(--rhdp-on-primary, white)" : "var(--rhdp-muted, #333)",
-                      backgroundColor: focusGregorian.getMonth() === monthIndex ? "var(--rhdp-primary, #4da6ff)" : "transparent",
-                      borderRadius: 6,
-                      border: "none",
-                      width: "100%",
-                      textAlign: "inherit",
-                      font: "inherit",
-                    }}
-                  >
-                    {monthName}
-                  </button>
-                ))}
-              </div>
-              <div
-                ref={gregorianYearScrollRef}
-                className="rhdp-month-year-column"
-                style={{ direction: "rtl" }}
-              >
-                {selectableGregorianYears.map((year) => (
-                  <button
-                    key={year}
-                    type="button"
-                    data-year={year}
-                    className="rhdp-picker-item"
-                    onClick={() => jumpToGregorianMonth(focusGregorian.getMonth(), year)}
-                    style={{
-                      padding: 6,
-                      cursor: "pointer",
-                      color: focusGregorian.getFullYear() === year ? "var(--rhdp-on-primary, white)" : "var(--rhdp-muted, #333)",
-                      backgroundColor: focusGregorian.getFullYear() === year ? "var(--rhdp-primary, #4da6ff)" : "transparent",
-                      borderRadius: 6,
-                      border: "none",
-                      width: "100%",
-                      textAlign: "inherit",
-                      font: "inherit",
-                    }}
-                  >
-                    {year}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <MonthYearPickerOverlay
+              ariaLabel={chooseGregorianMonthYearLabel}
+              months={gregorianPickerMonths}
+              years={gregorianPickerYears}
+              monthColumnRef={gregorianMonthScrollRef}
+              yearColumnRef={gregorianYearScrollRef}
+              onSelectMonth={(monthIndex) => {
+                applyGregorianMonthYear(monthIndex, focusGregorian.getFullYear());
+              }}
+              onSelectYear={(year) => {
+                applyGregorianMonthYear(focusGregorian.getMonth(), year);
+              }}
+              onClose={() => setShowGregorianPicker(false)}
+              onTouchedChange={setPickerTouched}
+            />
           )}
 
           <div
