@@ -151,6 +151,7 @@ const HebrewDatePicker = ({
   const inputRef = useRef();
   const calendarButtonRef = useRef(null);
   const returnFocusRef = useRef(null);
+  const replaceAllOnInputRef = useRef(false);
   const rootRef = useRef(null);
   const [themeStyle, setThemeStyle] = useState({});
   const [isEditing, setIsEditing] = useState(false);
@@ -224,6 +225,7 @@ const HebrewDatePicker = ({
   }, []);
 
   const handleInputFocus = () => {
+    replaceAllOnInputRef.current = Boolean(currentValue);
     setIsEditing(true);
     setDraftDigits(isoToDraftDigits(currentValue));
   };
@@ -235,6 +237,11 @@ const HebrewDatePicker = ({
 
   const handleInputChange = (event) => {
     const raw = extractDateDigits(event.target.value);
+    if (replaceAllOnInputRef.current) {
+      replaceAllOnInputRef.current = false;
+      applyDraftDigits(normalizeDateDigits(raw));
+      return;
+    }
     if (raw.length <= draftDigits.length) {
       applyDraftDigits(raw);
       return;
@@ -252,12 +259,25 @@ const HebrewDatePicker = ({
   };
 
   const handleInputKeyDown = (event) => {
-    if (/^\d$/.test(event.key) && !canAppendDateDigit(draftDigits, event.key)) {
-      event.preventDefault();
+    if (/^\d$/.test(event.key)) {
+      if (replaceAllOnInputRef.current) {
+        replaceAllOnInputRef.current = false;
+        event.preventDefault();
+        applyDraftDigits(canAppendDateDigit("", event.key) ? event.key : "");
+        return;
+      }
+      if (!canAppendDateDigit(draftDigits, event.key)) {
+        event.preventDefault();
+      }
       return;
     }
     if (event.key === "Backspace" || event.key === "Delete") {
       event.preventDefault();
+      if (replaceAllOnInputRef.current) {
+        replaceAllOnInputRef.current = false;
+        applyDraftDigits("");
+        return;
+      }
       if (draftDigits.length > 0) {
         applyDraftDigits(draftDigits.slice(0, -1));
       }
@@ -287,9 +307,17 @@ const HebrewDatePicker = ({
   const draftGhost = getMaskGhostSuffix(draftDigits);
 
   useEffect(() => {
-    if (isEditing) {
-      inputRef.current?.focus();
-    }
+    if (!isEditing) return;
+    inputRef.current?.focus();
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      if (replaceAllOnInputRef.current && el.value.length > 0) {
+        el.setSelectionRange(0, el.value.length);
+      } else {
+        el.setSelectionRange(el.value.length, el.value.length);
+      }
+    });
   }, [isEditing]);
 
   useEffect(() => {
@@ -411,7 +439,9 @@ const HebrewDatePicker = ({
           >
             <div className="rhdp-masked-input__mirror" dir="ltr" aria-hidden="true">
               <span className="rhdp-masked-input__filled">{draftFormatted}</span>
-              <span className="rhdp-masked-input__ghost">{draftGhost || mergedLabels.placeholderKeyboard}</span>
+              {draftGhost ? (
+                <span className="rhdp-masked-input__ghost">{draftGhost}</span>
+              ) : null}
             </div>
             <input
               ref={inputRef}
