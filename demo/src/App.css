@@ -65,6 +65,42 @@
   font-size: 0.88em;
 }
 
+.header-highlight-title {
+  margin: 0 0 0.5rem 0 !important;
+  font-size: 1.05rem !important;
+  font-weight: 700;
+  color: #047857 !important;
+}
+
+.header-highlight-list {
+  margin: 0;
+  padding: 0 1.25rem 0 0;
+  text-align: right;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: #047857;
+  line-height: 1.7;
+}
+
+.rhdp-ltr-embed {
+  unicode-bidi: isolate;
+  display: inline-block;
+  direction: ltr;
+}
+
+.demo-feature-list {
+  margin: 0 0 1.25rem 0;
+  padding: 0 1.25rem 0 0;
+  text-align: right;
+  color: #4b5563;
+  line-height: 1.75;
+}
+
+.demo-feature-list .rhdp-ltr-embed {
+  font-weight: 600;
+  color: #1f2937;
+}
+
 .demo-section-12 {
   border-color: #6ee7b7;
   box-shadow: 0 4px 24px rgba(16, 185, 129, 0.14);

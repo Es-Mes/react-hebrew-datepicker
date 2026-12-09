@@ -44,11 +44,20 @@ function App() {
       <header className="app-header">
         <h1>React Hebrew DatePicker Demo</h1>
         <p>דמו לקומפוננטת בוחר התאריכים העברי</p>
-        <p className="header-highlight header-highlight-12">
-          חדש ב־1.2: מקלדת, נגישות, הקלדה DD/MM/YYYY, גלילת חודשים ולוח משופר לטפסים ציבוריים
-        </p>
-        <p className="header-highlight-secondary">
-          מומלץ גם מ־1.1: <code>showGregorian</code> — תצוגה משותפת עברי + לועזי בכל תא
+        <div className="header-highlight header-highlight-12" dir="rtl">
+          <p className="header-highlight-title">חדש ב־1.2</p>
+          <ul className="header-highlight-list">
+            <li>מקלדת ונגישות — מתאים לטפסים ציבוריים</li>
+            <li>
+              הקלדה בפורמט{' '}
+              <span className="rhdp-ltr-embed" dir="ltr">DD/MM/YYYY</span>
+            </li>
+            <li>גלילת עכבר להחלפת חודש בלוח</li>
+          </ul>
+        </div>
+        <p className="header-highlight-secondary" dir="rtl">
+          מומלץ גם מ־1.1: תצוגה משותפת עברי ולועזי בכל תא.
+          {' '}הפעלה: <code className="rhdp-ltr-embed" dir="ltr">showGregorian</code>
         </p>
         <div className="links">
           <a href="https://www.npmjs.com/package/react-hebrew-datepicker" target="_blank" rel="noopener noreferrer">
@@ -69,11 +78,17 @@ function App() {
             <span className="new-badge new-badge-12">חדש ב־1.2</span>
             <h2>מקלדת ונגישות</h2>
           </div>
-          <p>
-            נסו: הקלדה בפורמט <strong dir="ltr">DD/MM/YYYY</strong> (רק ספרות, קווים אוטומטיים, תבנית
-            ברקע), בחירה מחודשת בפוקוס בלי למחוק ידנית, חצים בימים, <code>Escape</code> לסגירה,
-            גלילת עכבר על הימים להחלפת חודש, ובוחר חודש+שנה (עברי ולועזי) שנסגר רק אחרי שתי בחירות.
-          </p>
+          <ul className="demo-feature-list" dir="rtl">
+            <li>
+              הקלדה בפורמט{' '}
+              <span className="rhdp-ltr-embed" dir="ltr">DD/MM/YYYY</span>
+              {' '}— ספרות בלבד, קווים ותבנית ברקע אוטומטית
+            </li>
+            <li>בפוקוס חוזר — התאריך נבחר מחדש; הקלדה מחליפה בלי מחיקה ידנית</li>
+            <li>חצים בין ימים, לחיצה על <span className="rhdp-ltr-embed" dir="ltr">Escape</span> לסגירה</li>
+            <li>גלילת עכבר על הימים להחלפת חודש</li>
+            <li>בוחר חודש ושנה (עברי ולועזי) — נסגר אחרי שתי בחירות</li>
+          </ul>
           <div className="demo-container">
             <HebrewDatePicker
               name="keyboardDate"

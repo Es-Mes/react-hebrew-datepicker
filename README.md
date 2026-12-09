@@ -69,6 +69,8 @@ Enable it with `showGregorian`. The default stays `false` so existing 1.0 calend
 ## Features / תכונות
 
 - 📅 **Hebrew Calendar Support** - Full Hebrew calendar with proper month and year calculations
+- ♿ **Accessibility (new in 1.2)** / **נגישות** — Named calendar and month controls, dialog focus trap, arrow keys on days, `Enter` / `Escape`, restore focus on close; suited to public forms and screen readers (`labels.openCalendar`, etc.)
+- ⌨️ **Keyboard entry (1.2)** / **הקלדה** — `DD/MM/YYYY` masked typing with validation; wheel to change month; refocus replaces the value for quick edits
 - ⭐ **Shared Hebrew + Gregorian display (new in 1.1)** — recommended for new forms (`showGregorian`)
 - 📐 **Fits the viewport** - Flips above or below the field; the day grid scrolls if space is still tight
 - 🎨 **CSS variable theming** - Override `--rhdp-primary` without `!important`
@@ -76,7 +78,6 @@ Enable it with `showGregorian`. The default stays `false` so existing 1.0 calend
 - 🌐 **RTL by default** - `dir` also applies to the portal popup
 - 🎯 **TypeScript Support** - Definitions include all public props
 - 🎪 **Portal Support** - Optional rendering outside overflow containers
-- ⌨️ **Keyboard & a11y (1.2)** — `DD/MM/YYYY` masked typing, calendar keyboard navigation, WCAG-friendly control names (`labels.openCalendar`, etc.)
 
 ## Installation / התקנה
 
