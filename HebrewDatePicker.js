@@ -1,16 +1,22 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { IoCalendarOutline } from "react-icons/io5";
 import { HDate } from "@hebcal/core";
 import './HebrewDatePicker.css';
 import CalendarPopup from "./CalendarPopup";
+import { isIsoDisabled, parseIsoDate } from "./dateUtils";
 
 const DEFAULT_LABELS = {
   placeholder: "בחר תאריך עברי",
+  placeholderKeyboard: "YYYY-MM-DD",
   today: "היום",
   clear: "נקה",
   nextMonth: "חודש הבא",
   prevMonth: "חודש קודם",
+  openCalendar: "פתיחת לוח שנה",
+  chooseMonthYear: "בחירת חודש ושנה",
+  calendarDialog: "בחירת תאריך עברי",
+  dayGrid: "ימי החודש",
 };
 
 const THEME_VARS = [
@@ -132,15 +138,30 @@ const HebrewDatePicker = ({
 
   const popupRef = useRef(null);
   const inputRef = useRef();
+  const calendarButtonRef = useRef(null);
+  const returnFocusRef = useRef(null);
   const rootRef = useRef(null);
   const [themeStyle, setThemeStyle] = useState({});
+  const [isEditing, setIsEditing] = useState(false);
+  const [draftIso, setDraftIso] = useState("");
 
   const [transitionDirection, setTransitionDirection] = useState("forward");
 
-  const toggleCalendar = () => {
+  const openCalendar = useCallback((openerEl) => {
     if (disabled) return;
-    setShowCalendar((v) => !v);
-  };
+    returnFocusRef.current = openerEl || calendarButtonRef.current;
+    setShowCalendar(true);
+  }, [disabled]);
+
+  const toggleCalendar = useCallback((openerEl) => {
+    if (disabled) return;
+    if (showCalendar) {
+      setShowCalendar(false);
+      setShowMonthYearPicker(false);
+    } else {
+      openCalendar(openerEl);
+    }
+  }, [disabled, openCalendar, showCalendar]);
 
   // Update selectedHDate when value changes (for controlled mode)
   useEffect(() => {
@@ -156,28 +177,89 @@ const HebrewDatePicker = ({
   }, [value, internalValue, isControlled]);
 
   // Internal change handler
-  const handleDateChange = (event) => {
+  const handleDateChange = useCallback((event) => {
     const newValue = event.target.value;
     if (!allowClear && newValue === "") {
       return;
     }
 
-    // Update internal state if uncontrolled
     if (!isControlled) {
       setInternalValue(newValue);
     }
 
-    // Call external onChange if provided
     if (onChange) {
       onChange(event);
+    }
+  }, [allowClear, isControlled, onChange]);
+
+  const commitIsoInput = useCallback((text) => {
+    const trimmed = text.trim();
+    if (!trimmed) {
+      if (!allowClear) return true;
+      handleDateChange({ target: { name, value: "" } });
+      return true;
+    }
+    const iso = parseIsoDate(trimmed);
+    if (!iso || isIsoDisabled(iso, minDate, maxDate, isDateDisabled)) {
+      return false;
+    }
+    handleDateChange({ target: { name, value: iso } });
+    return true;
+  }, [allowClear, handleDateChange, isDateDisabled, maxDate, minDate, name]);
+
+  const handleInputFocus = () => {
+    setIsEditing(true);
+    setDraftIso(currentValue || "");
+  };
+
+  const handleInputBlur = () => {
+    commitIsoInput(draftIso);
+    setIsEditing(false);
+  };
+
+  const handleInputKeyDown = (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (isEditing) {
+        commitIsoInput(draftIso);
+        setIsEditing(false);
+        inputRef.current?.blur();
+      }
+      return;
+    }
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      openCalendar(inputRef.current);
+      return;
+    }
+    if (event.key === "Escape") {
+      setDraftIso(currentValue || "");
+      setIsEditing(false);
     }
   };
 
   useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (popupRef.current && !popupRef.current.contains(event.target)) {
+    if (!showCalendar) return undefined;
+    const onEscape = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
         setShowCalendar(false);
         setShowMonthYearPicker(false);
+        returnFocusRef.current?.focus?.();
+      }
+    };
+    document.addEventListener("keydown", onEscape);
+    return () => document.removeEventListener("keydown", onEscape);
+  }, [showCalendar]);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (popupRef.current && !popupRef.current.contains(event.target)) {
+        const inRoot = rootRef.current?.contains(event.target);
+        if (!inRoot) {
+          setShowCalendar(false);
+          setShowMonthYearPicker(false);
+        }
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -246,6 +328,7 @@ const HebrewDatePicker = ({
     themeStyle,
     showGregorian,
     dir,
+    returnFocusRef,
   };
 
   return (
@@ -266,12 +349,21 @@ const HebrewDatePicker = ({
           type="text"
           id={inputId}
           name={name}
-          readOnly
           required={required}
           disabled={disabled}
           aria-disabled={disabled}
-          value={currentValue ? formatHebrewDate(selectedHDate) : ""}
-          placeholder={mergedLabels.placeholder}
+          aria-haspopup="dialog"
+          aria-expanded={showCalendar}
+          autoComplete="off"
+          inputMode="numeric"
+          value={
+            isEditing
+              ? draftIso
+              : currentValue
+                ? formatHebrewDate(selectedHDate)
+                : ""
+          }
+          placeholder={isEditing ? mergedLabels.placeholderKeyboard : mergedLabels.placeholder}
           style={{
             padding: 10,
             borderRadius: 5,
@@ -279,16 +371,23 @@ const HebrewDatePicker = ({
             backgroundColor: disabled ? "var(--rhdp-disabled-bg, #f3f4f6)" : "var(--rhdp-surface, white)",
             color: disabled ? "var(--rhdp-disabled-text, #9ca3af)" : "var(--rhdp-text, #444)",
             fontWeight: "bold",
-            cursor: disabled ? "not-allowed" : "default",
+            cursor: disabled ? "not-allowed" : "text",
             border: "1px solid var(--rhdp-border, #ccc)",
           }}
-          onClick={toggleCalendar}
+          onChange={(event) => setDraftIso(event.target.value)}
+          onFocus={handleInputFocus}
+          onBlur={handleInputBlur}
+          onKeyDown={handleInputKeyDown}
         />
         <button
-          onClick={toggleCalendar}
+          ref={calendarButtonRef}
+          onClick={() => toggleCalendar(calendarButtonRef.current)}
           type="button"
           disabled={disabled}
           aria-disabled={disabled}
+          aria-label={mergedLabels.openCalendar}
+          aria-haspopup="dialog"
+          aria-expanded={showCalendar}
           style={{
             cursor: disabled ? "not-allowed" : "pointer",
             padding: 8,
@@ -298,7 +397,9 @@ const HebrewDatePicker = ({
             background: "none",
             fontSize: 22,
           }}
-        ><IoCalendarOutline /></button>
+        >
+          <IoCalendarOutline aria-hidden="true" />
+        </button>
       </div>
 
       {showCalendar && !disabled && (

@@ -56,10 +56,17 @@ export interface HebrewDatePickerProps {
 
 export interface DatePickerLabels {
     placeholder?: string;
+    /** Shown while the field is focused for ISO keyboard entry */
+    placeholderKeyboard?: string;
     today?: string;
     clear?: string;
     nextMonth?: string;
     prevMonth?: string;
+    /** Accessible name for the calendar icon button */
+    openCalendar?: string;
+    chooseMonthYear?: string;
+    calendarDialog?: string;
+    dayGrid?: string;
     /** 12 Gregorian month names, January first */
     gregorianMonths?: string[];
 }
@@ -115,6 +122,9 @@ export interface CalendarPopupProps {
     isDateDisabled?: (isoDate: string) => boolean;
     showGregorian?: boolean;
     dir?: 'rtl' | 'ltr';
+
+    /** Element to restore focus when the dialog closes */
+    returnFocusRef?: React.RefObject<HTMLElement | null>;
 }
 
 declare const HebrewDatePicker: React.FC<HebrewDatePickerProps>;

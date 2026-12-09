@@ -16,7 +16,14 @@ A beautiful and functional Hebrew date picker component for React with full Hebr
 | <img src="https://raw.githubusercontent.com/Es-Mes/react-hebrew-datepicker/main/screenshots/demo.gif" alt="Hebrew DatePicker Demo" width="330" /> | <img src="https://raw.githubusercontent.com/Es-Mes/react-hebrew-datepicker/main/screenshots/show-gregorian.png" alt="Shared Hebrew + Gregorian calendar" width="330" /> |
 
 
-*New in 1.1: shared Hebrew + Gregorian display (`showGregorian`)*
+*New in 1.2: keyboard + accessibility, scroll months, ISO typing · 1.1: shared Hebrew + Gregorian (`showGregorian`)*
+
+## New in 1.2 / חדש ב־1.2
+
+- **Mouse wheel** on the day grid changes month (scroll up / down).
+- **Month + year picker** stays open until you choose both a month and a year (in any order), or click outside / press `Escape`.
+- **Keyboard ISO entry** — focus the field and type `YYYY-MM-DD`; display switches to Hebrew when not focused.
+- **Accessibility** — `aria-label` on the calendar button and month arrows; dialog focus trap; arrow keys between days; `Enter` to select; `Escape` to close; `ArrowDown` on the field opens the calendar.
 
 ## Recommended from 1.1 / מומלץ מגרסה 1.1
 
@@ -46,6 +53,7 @@ Enable it with `showGregorian`. The default stays `false` so existing 1.0 calend
 - 🌐 **RTL by default** - `dir` also applies to the portal popup
 - 🎯 **TypeScript Support** - Definitions include all public props
 - 🎪 **Portal Support** - Optional rendering outside overflow containers
+- ⌨️ **Keyboard & a11y (1.2)** — ISO typing, calendar keyboard navigation, WCAG-friendly control names (`labels.openCalendar`, etc.)
 
 ## Installation / התקנה
 
@@ -204,7 +212,7 @@ function UserForm() {
 | `required`       | `boolean`       | `false`         | Whether the field is required                                                                     |
 | `label`          | `string | null` | `"בחר תאריך"`   | Built-in label. Pass `null` to hide it (when the form already has a label)                        |
 | `disabled`       | `boolean`       | `false`         | Locks the field; the calendar does not open                                                       |
-| `labels`         | `object`        | Hebrew defaults | Override UI strings: `placeholder`, `today`, `clear`, `nextMonth`, `prevMonth`, `gregorianMonths` |
+| `labels`         | `object`        | Hebrew defaults | UI strings: `placeholder`, `placeholderKeyboard`, `today`, `clear`, `prevMonth`, `nextMonth`, `openCalendar`, `chooseMonthYear`, `calendarDialog`, `dayGrid`, `gregorianMonths` |
 | `minDate`        | `string`        | `undefined`     | Inclusive minimum ISO date. Also expands the year list                                            |
 | `maxDate`        | `string`        | `undefined`     | Inclusive maximum ISO date. Also expands the year list                                            |
 | `isDateDisabled` | `function`      | `undefined`     | `(isoDate) => boolean` — block specific days in the grid                                          |
