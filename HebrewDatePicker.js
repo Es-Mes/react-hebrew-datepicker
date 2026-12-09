@@ -4,11 +4,13 @@ import { IoCalendarOutline } from "react-icons/io5";
 import { HDate } from "@hebcal/core";
 import './HebrewDatePicker.css';
 import CalendarPopup from "./CalendarPopup";
-import { isIsoDisabled } from "./dateUtils";
+import { isIsoDisabled, isoToLocalDate } from "./dateUtils";
 import {
   extractDateDigits,
   formatDdMmYyyyInput,
-  isoToDdMmYyyyEdit,
+  getMaskGhostSuffix,
+  isoToDraftDigits,
+  parseDigitsToIso,
   parseTypedGregorianDate,
 } from "./dateInputMask";
 
@@ -136,7 +138,7 @@ const HebrewDatePicker = ({
   const [internalValue, setInternalValue] = useState(defaultValue || '');
   const currentValue = isControlled ? value : internalValue;
 
-  const showDate = currentValue ? new Date(currentValue) : new Date();
+  const showDate = isoToLocalDate(currentValue) ?? new Date();
   const selectedHDate = new HDate(showDate);
   const [showCalendar, setShowCalendar] = useState(false);
   const [currentHDate, setCurrentHDate] = useState(selectedHDate);
@@ -150,7 +152,7 @@ const HebrewDatePicker = ({
   const rootRef = useRef(null);
   const [themeStyle, setThemeStyle] = useState({});
   const [isEditing, setIsEditing] = useState(false);
-  const [draftEditText, setDraftEditText] = useState("");
+  const [draftDigits, setDraftDigits] = useState("");
 
   const [transitionDirection, setTransitionDirection] = useState("forward");
 
@@ -172,14 +174,10 @@ const HebrewDatePicker = ({
 
   // Update selectedHDate when value changes (for controlled mode)
   useEffect(() => {
-    if (isControlled && value) {
-      const newDate = new Date(value);
-      const newHDate = new HDate(newDate);
-      setCurrentHDate(newHDate);
-    } else if (!isControlled && internalValue) {
-      const newDate = new Date(internalValue);
-      const newHDate = new HDate(newDate);
-      setCurrentHDate(newHDate);
+    const iso = isControlled ? value : internalValue;
+    const newDate = iso ? isoToLocalDate(iso) : null;
+    if (newDate) {
+      setCurrentHDate(new HDate(newDate));
     }
   }, [value, internalValue, isControlled]);
 
@@ -199,14 +197,13 @@ const HebrewDatePicker = ({
     }
   }, [allowClear, isControlled, onChange]);
 
-  const commitDateInput = useCallback((text) => {
-    const digits = extractDateDigits(text);
+  const commitDateInput = useCallback((digits) => {
     if (!digits.length) {
       if (!allowClear) return true;
       handleDateChange({ target: { name, value: "" } });
       return true;
     }
-    const iso = parseTypedGregorianDate(text);
+    const iso = parseDigitsToIso(digits) ?? parseTypedGregorianDate(formatDdMmYyyyInput(digits));
     if (!iso || isIsoDisabled(iso, minDate, maxDate, isDateDisabled)) {
       return false;
     }
@@ -214,31 +211,42 @@ const HebrewDatePicker = ({
     return true;
   }, [allowClear, handleDateChange, isDateDisabled, maxDate, minDate, name]);
 
+  const applyDraftDigits = useCallback((digits) => {
+    setDraftDigits(digits);
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      const formatted = formatDdMmYyyyInput(digits);
+      el.setSelectionRange(formatted.length, formatted.length);
+    });
+  }, []);
+
   const handleInputFocus = () => {
     setIsEditing(true);
-    setDraftEditText(isoToDdMmYyyyEdit(currentValue));
+    setDraftDigits(isoToDraftDigits(currentValue));
   };
 
   const handleInputBlur = () => {
-    commitDateInput(draftEditText);
+    commitDateInput(draftDigits);
     setIsEditing(false);
   };
 
   const handleInputChange = (event) => {
-    const digits = extractDateDigits(event.target.value);
-    const formatted = formatDdMmYyyyInput(digits);
-    setDraftEditText(formatted);
-    requestAnimationFrame(() => {
-      const el = inputRef.current;
-      if (el) el.setSelectionRange(formatted.length, formatted.length);
-    });
+    applyDraftDigits(extractDateDigits(event.target.value));
   };
 
   const handleInputKeyDown = (event) => {
+    if (event.key === "Backspace" || event.key === "Delete") {
+      event.preventDefault();
+      if (draftDigits.length > 0) {
+        applyDraftDigits(draftDigits.slice(0, -1));
+      }
+      return;
+    }
     if (event.key === "Enter") {
       event.preventDefault();
       if (isEditing) {
-        commitDateInput(draftEditText);
+        commitDateInput(draftDigits);
         setIsEditing(false);
         inputRef.current?.blur();
       }
@@ -250,10 +258,19 @@ const HebrewDatePicker = ({
       return;
     }
     if (event.key === "Escape") {
-      setDraftEditText(isoToDdMmYyyyEdit(currentValue));
+      setDraftDigits(isoToDraftDigits(currentValue));
       setIsEditing(false);
     }
   };
+
+  const draftFormatted = formatDdMmYyyyInput(draftDigits);
+  const draftGhost = getMaskGhostSuffix(draftDigits);
+
+  useEffect(() => {
+    if (isEditing) {
+      inputRef.current?.focus();
+    }
+  }, [isEditing]);
 
   useEffect(() => {
     if (!showCalendar) return undefined;
@@ -361,43 +378,77 @@ const HebrewDatePicker = ({
         </label>
       )}
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <input
-          ref={inputRef}
-          type="text"
-          id={inputId}
-          name={name}
-          required={required}
-          disabled={disabled}
-          aria-disabled={disabled}
-          aria-haspopup="dialog"
-          aria-expanded={showCalendar}
-          autoComplete="off"
-          inputMode="numeric"
-          value={
-            isEditing
-              ? draftEditText
-              : currentValue
-                ? formatHebrewDate(selectedHDate)
-                : ""
-          }
-          placeholder={isEditing ? mergedLabels.placeholderKeyboard : mergedLabels.placeholder}
-          dir={isEditing ? "ltr" : dir}
-          style={{
-            padding: 10,
-            borderRadius: 5,
-            width: "100%",
-            backgroundColor: disabled ? "var(--rhdp-disabled-bg, #f3f4f6)" : "var(--rhdp-surface, white)",
-            color: disabled ? "var(--rhdp-disabled-text, #9ca3af)" : "var(--rhdp-text, #444)",
-            fontWeight: "bold",
-            cursor: disabled ? "not-allowed" : "text",
-            border: "1px solid var(--rhdp-border, #ccc)",
-            textAlign: isEditing ? "left" : undefined,
-          }}
-          onChange={handleInputChange}
-          onFocus={handleInputFocus}
-          onBlur={handleInputBlur}
-          onKeyDown={handleInputKeyDown}
-        />
+        {isEditing ? (
+          <div
+            className="rhdp-masked-input"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              backgroundColor: disabled ? "var(--rhdp-disabled-bg, #f3f4f6)" : "var(--rhdp-surface, white)",
+              border: "1px solid var(--rhdp-border, #ccc)",
+              borderRadius: 5,
+            }}
+          >
+            <div className="rhdp-masked-input__mirror" dir="ltr" aria-hidden="true">
+              <span className="rhdp-masked-input__filled">{draftFormatted}</span>
+              <span className="rhdp-masked-input__ghost">{draftGhost || mergedLabels.placeholderKeyboard}</span>
+            </div>
+            <input
+              ref={inputRef}
+              type="text"
+              id={inputId}
+              name={name}
+              required={required}
+              disabled={disabled}
+              aria-disabled={disabled}
+              aria-haspopup="dialog"
+              aria-expanded={showCalendar}
+              autoComplete="off"
+              inputMode="numeric"
+              className="rhdp-masked-input__field"
+              value={draftFormatted}
+              dir="ltr"
+              style={{
+                cursor: disabled ? "not-allowed" : "text",
+                color: disabled ? "var(--rhdp-disabled-text, #9ca3af)" : undefined,
+              }}
+              onChange={handleInputChange}
+              onFocus={handleInputFocus}
+              onBlur={handleInputBlur}
+              onKeyDown={handleInputKeyDown}
+            />
+          </div>
+        ) : (
+          <input
+            ref={inputRef}
+            type="text"
+            id={inputId}
+            name={name}
+            required={required}
+            disabled={disabled}
+            aria-disabled={disabled}
+            aria-haspopup="dialog"
+            aria-expanded={showCalendar}
+            autoComplete="off"
+            value={currentValue ? formatHebrewDate(selectedHDate) : ""}
+            placeholder={mergedLabels.placeholder}
+            dir={dir}
+            style={{
+              padding: 10,
+              borderRadius: 5,
+              width: "100%",
+              flex: 1,
+              minWidth: 0,
+              backgroundColor: disabled ? "var(--rhdp-disabled-bg, #f3f4f6)" : "var(--rhdp-surface, white)",
+              color: disabled ? "var(--rhdp-disabled-text, #9ca3af)" : "var(--rhdp-text, #444)",
+              fontWeight: "bold",
+              cursor: disabled ? "not-allowed" : "text",
+              border: "1px solid var(--rhdp-border, #ccc)",
+            }}
+            onFocus={handleInputFocus}
+            onKeyDown={handleInputKeyDown}
+          />
+        )}
         <button
           ref={calendarButtonRef}
           onClick={() => toggleCalendar(calendarButtonRef.current)}
