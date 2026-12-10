@@ -231,6 +231,7 @@ const HebrewDatePicker = ({
   };
 
   const handleInputBlur = () => {
+    if (!isEditing) return;
     commitDateInput(draftDigits);
     setIsEditing(false);
   };
@@ -425,50 +426,22 @@ const HebrewDatePicker = ({
           {resolvedLabel}{required && " *"}
         </label>
       )}
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        {isEditing ? (
-          <div
-            className="rhdp-masked-input"
-            style={{
-              flex: 1,
-              minWidth: 0,
-              backgroundColor: disabled ? "var(--rhdp-disabled-bg, #f3f4f6)" : "var(--rhdp-surface, white)",
-              border: "1px solid var(--rhdp-border, #ccc)",
-              borderRadius: 5,
-            }}
-          >
+      <div className="rhdp-input-row">
+        <div
+          className={[
+            "rhdp-input-shell",
+            disabled && "rhdp-input-shell--disabled",
+            isEditing && "rhdp-input-shell--editing",
+          ].filter(Boolean).join(" ")}
+        >
+          {isEditing && (
             <div className="rhdp-masked-input__mirror" dir="ltr" aria-hidden="true">
               <span className="rhdp-masked-input__filled">{draftFormatted}</span>
               {draftGhost ? (
                 <span className="rhdp-masked-input__ghost">{draftGhost}</span>
               ) : null}
             </div>
-            <input
-              ref={inputRef}
-              type="text"
-              id={inputId}
-              name={name}
-              required={required}
-              disabled={disabled}
-              aria-disabled={disabled}
-              aria-haspopup="dialog"
-              aria-expanded={showCalendar}
-              autoComplete="off"
-              inputMode="numeric"
-              className="rhdp-masked-input__field"
-              value={draftFormatted}
-              dir="ltr"
-              style={{
-                cursor: disabled ? "not-allowed" : "text",
-                color: disabled ? "var(--rhdp-disabled-text, #9ca3af)" : undefined,
-              }}
-              onChange={handleInputChange}
-              onFocus={handleInputFocus}
-              onBlur={handleInputBlur}
-              onKeyDown={handleInputKeyDown}
-            />
-          </div>
-        ) : (
+          )}
           <input
             ref={inputRef}
             type="text"
@@ -476,31 +449,35 @@ const HebrewDatePicker = ({
             name={name}
             required={required}
             disabled={disabled}
+            readOnly={!isEditing}
             aria-disabled={disabled}
             aria-haspopup="dialog"
             aria-expanded={showCalendar}
             autoComplete="off"
-            value={currentValue ? formatHebrewDate(selectedHDate) : ""}
-            placeholder={mergedLabels.placeholder}
-            dir={dir}
-            style={{
-              padding: 10,
-              borderRadius: 5,
-              width: "100%",
-              flex: 1,
-              minWidth: 0,
-              backgroundColor: disabled ? "var(--rhdp-disabled-bg, #f3f4f6)" : "var(--rhdp-surface, white)",
-              color: disabled ? "var(--rhdp-disabled-text, #9ca3af)" : "var(--rhdp-text, #444)",
-              fontWeight: "bold",
-              cursor: disabled ? "not-allowed" : "text",
-              border: "1px solid var(--rhdp-border, #ccc)",
-            }}
+            inputMode={isEditing ? "numeric" : undefined}
+            className={[
+              "rhdp-input-field",
+              isEditing && "rhdp-masked-input__field",
+            ].filter(Boolean).join(" ")}
+            value={
+              isEditing
+                ? draftFormatted
+                : currentValue
+                  ? formatHebrewDate(selectedHDate)
+                  : ""
+            }
+            placeholder={isEditing ? mergedLabels.placeholderKeyboard : mergedLabels.placeholder}
+            dir={isEditing ? "ltr" : dir}
+            style={{ cursor: disabled ? "not-allowed" : "text" }}
+            onChange={isEditing ? handleInputChange : undefined}
             onFocus={handleInputFocus}
+            onBlur={handleInputBlur}
             onKeyDown={handleInputKeyDown}
           />
-        )}
+        </div>
         <button
           ref={calendarButtonRef}
+          className="rhdp-calendar-btn"
           onClick={() => toggleCalendar(calendarButtonRef.current)}
           type="button"
           disabled={disabled}

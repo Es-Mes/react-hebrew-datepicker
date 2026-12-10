@@ -308,9 +308,54 @@
   }
 }
 
-.rhdp-masked-input {
+.rhdp-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.rhdp-input-shell {
   position: relative;
+  flex: 1 1 0;
+  min-width: 0;
   box-sizing: border-box;
+  border: 1px solid var(--rhdp-border, #ccc);
+  border-radius: 5px;
+  background: var(--rhdp-surface, white);
+}
+
+.rhdp-input-shell:focus-within {
+  outline: none;
+}
+
+.rhdp-input-shell--disabled {
+  background: var(--rhdp-disabled-bg, #f3f4f6);
+}
+
+.rhdp-input-field {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  font: inherit;
+  font-weight: bold;
+  line-height: 1.2;
+  color: var(--rhdp-text, #444);
+  outline: none;
+}
+
+.rhdp-input-field:disabled {
+  color: var(--rhdp-disabled-text, #9ca3af);
+  cursor: not-allowed;
+}
+
+.rhdp-calendar-btn {
+  flex-shrink: 0;
+  align-self: center;
 }
 
 .rhdp-masked-input__mirror {
