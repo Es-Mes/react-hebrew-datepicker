@@ -466,7 +466,7 @@ const HebrewDatePicker = ({
                   ? formatHebrewDate(selectedHDate)
                   : ""
             }
-            placeholder={isEditing ? mergedLabels.placeholderKeyboard : mergedLabels.placeholder}
+            placeholder={isEditing ? "" : mergedLabels.placeholder}
             dir={isEditing ? "ltr" : dir}
             style={{ cursor: disabled ? "not-allowed" : "text" }}
             onChange={isEditing ? handleInputChange : undefined}
