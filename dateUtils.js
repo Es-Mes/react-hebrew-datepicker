@@ -70,3 +70,76 @@ export const moveHebrewDay = (day, month, year, delta) => {
     year: nh.getFullYear(),
   };
 };
+
+/** Merge markedDates map with getDayMeta; getDayMeta fields win on overlap. */
+export const resolveDayMeta = (iso, markedDates, getDayMeta) => {
+  if (!iso) return undefined;
+  const fromMap = markedDates?.[iso];
+  const fromFn = getDayMeta?.(iso);
+  if (!fromMap && !fromFn) return undefined;
+  if (!fromMap) return fromFn;
+  if (!fromFn) return fromMap;
+  return { ...fromMap, ...fromFn };
+};
+
+export const isIsoInRange = (iso, start, end) => {
+  if (!iso || !start || !end) return false;
+  return iso >= start && iso <= end;
+};
+
+/** Ensure start <= end when both present; empty strings become null. */
+export const normalizeRangeValue = (value) => {
+  const start = value?.start || null;
+  const end = value?.end || null;
+  if (start && end && end < start) {
+    return { start: end, end: start };
+  }
+  return { start, end };
+};
+
+const HEBREW_MONTHS = [
+  "ניסן", "אייר", "סיוון", "תמוז", "אב", "אלול",
+  "תשרי", "חשוון", "כסלו", "טבת", "שבט", "אדר א׳", "אדר ב׳",
+];
+
+export const hebrewNumber = (num) => {
+  const hebrewDigits = ["", "א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט", "י"];
+  const tens = ["", "י", "כ", "ל"];
+  if (num === 15) return "טו";
+  if (num === 16) return "טז";
+  if (num <= 10) return hebrewDigits[num];
+  if (num < 20) return "י" + hebrewDigits[num - 10];
+  if (num <= 30) {
+    const ten = Math.floor(num / 10);
+    const unit = num % 10;
+    return tens[ten] + hebrewDigits[unit];
+  }
+  return num;
+};
+
+export const formatHebrewDate = (hdate) => {
+  try {
+    const day = hdate.getDate();
+    let monthIndex = hdate.getMonth() - 1;
+    if (monthIndex === 11 && !hdate.isLeapYear()) monthIndex = 11;
+    else if (monthIndex === 12 && !hdate.isLeapYear()) monthIndex = 11;
+    const month = HEBREW_MONTHS[monthIndex] || "";
+    const year = hdate.renderGematriya().split(" ").pop();
+    return `${hebrewNumber(day)} ${month} ${year}`;
+  } catch (e) {
+    console.error("Error formatting Hebrew date:", e);
+    return "שגיאה בתאריך";
+  }
+};
+
+export const formatHebrewRangeDisplay = (startIso, endIso, separator = " – ") => {
+  const startDate = isoToLocalDate(startIso);
+  const endDate = isoToLocalDate(endIso);
+  if (!startDate && !endDate) return "";
+  const startLabel = startDate ? formatHebrewDate(new HDate(startDate)) : "…";
+  const endLabel = endDate ? formatHebrewDate(new HDate(endDate)) : "…";
+  // After first pick, show "start – …" so the field updates immediately
+  if (startDate && !endDate) return `${startLabel}${separator}…`;
+  if (!startDate && endDate) return `…${separator}${endLabel}`;
+  return `${startLabel}${separator}${endLabel}`;
+};

@@ -16,12 +16,75 @@ A beautiful and functional Hebrew date picker component for React with full Hebr
 | <img src="https://raw.githubusercontent.com/Es-Mes/react-hebrew-datepicker/main/screenshots/demo.gif" alt="Hebrew DatePicker Demo" width="330" /> | <img src="https://raw.githubusercontent.com/Es-Mes/react-hebrew-datepicker/main/screenshots/show-gregorian.png" alt="Shared Hebrew + Gregorian calendar" width="330" /> |
 
 
-*New in 1.2: keyboard + accessibility, scroll months, ISO typing · 1.1: shared Hebrew + Gregorian (`showGregorian`)*
+*New in 1.3: date range picker + marked days · 1.2: keyboard + a11y · 1.1: `showGregorian`*
+
+## New in 1.3 / חדש ב־1.3
+
+**Date range picker** and **marked days** on the same Hebrew calendar core (no API break for existing `HebrewDatePicker` usage).
+
+**בורר טווח תאריכים** ו**ימים מסומנים** על אותה ליבת לוח — בלי שבירת API קיים.
+
+### Date range picker / בורר טווח תאריכים
+
+One field showing `start – …` after the first pick, then `start – end`. Default **two months side by side** (`calendars={2}`); use `calendars={1}` for a single month. After start is chosen, hovering another day previews the range. Second click confirms end (auto-swaps if needed). Keyboard: `DD/MM/YYYY – DD/MM/YYYY`.
+
+שדה אחד. ברירת מחדל: **שני לוחות** זה לצד זה (`calendars={2}`); אפשר `calendars={1}`. אחרי בחירת התחלה — הובר מציג תצוגה מקדימה של הטווח; לחיצה שנייה סוגרת. הקלדה כמו בבורר היחיד.
+
+```jsx
+import HebrewDatePicker, { HebrewDateRangePicker } from 'react-hebrew-datepicker';
+
+const [range, setRange] = useState({ start: null, end: null });
+
+<HebrewDateRangePicker
+  name="campaignRange"
+  value={range}
+  onChange={(e) => setRange(e.target.value)} // { start, end } ISO or null
+  calendars={2} // or 1
+  showGregorian
+  usePortal
+/>
+```
+
+### Marked days / ימים מסומנים
+
+`badge` is a short corner label (numbers, initials, emoji). Use `title` for the full tooltip text.
+
+`badge` = תגית קצרה בפינת התא; `title` = טקסט מלא ב־tooltip.
+
+**Campaign days / ימי מבצע:**
+
+```jsx
+<HebrewDatePicker
+  name="campaignDay"
+  value={date}
+  onChange={(e) => setDate(e.target.value)}
+  showGregorian
+  markedDates={{
+    '2026-03-15': { badge: '1', title: 'יום 1 במבצע' },
+    '2026-03-16': { badge: '2', title: 'יום 2 במבצע' },
+    '2026-03-17': { badge: '3', title: 'יום 3 במבצע' },
+  }}
+/>
+```
+
+**Birthday (short badge + full title) / יום הולדת:**
+
+```jsx
+markedDates={{
+  '2026-04-12': { badge: '🎂', title: 'יום הולדת' },
+}}
+```
+
+Or compute meta dynamically with `getDayMeta={(iso) => ...}`. When both are set, `getDayMeta` fields win on overlap.
+
+CSS variables: `--rhdp-marked`, `--rhdp-marked-badge`, `--rhdp-range`, `--rhdp-range-endpoint`, `--rhdp-range-preview`, `--rhdp-tooltip-bg`, `--rhdp-tooltip-text`.
+
+Marked-day `title` shows as a rounded black tooltip with white text (not the browser default).
 
 ## New in 1.2 / חדש ב־1.2
 
-**For new forms, use 1.2** — keyboard-friendly, accessible, and safer for public-sector forms.  
-**לטפסים חדשים מומלץ 1.2:** מקלדת, נגישות, והקלדה מבוקרת.
+**Keyboard + accessibility** from 1.2 remain recommended for forms.  
+**מקלדת ונגישות** מ־1.2 נשארות מומלצות לטפסים.
 
 - **Mouse wheel** — scroll the day grid to move to the previous / next Hebrew month.
 - **Month + year picker** (Hebrew header and Gregorian bar) — stays open until **both** month and year are chosen; also closes on outside click or `Escape`.
@@ -69,12 +132,14 @@ Enable it with `showGregorian`. The default stays `false` so existing 1.0 calend
 ## Features / תכונות
 
 - 📅 **Hebrew Calendar Support** - Full Hebrew calendar with proper month and year calculations
-- ♿ **Accessibility (new in 1.2)** / **נגישות** — Named calendar and month controls, dialog focus trap, arrow keys on days, `Enter` / `Escape`, restore focus on close; suited to public forms and screen readers (`labels.openCalendar`, etc.)
-- ⌨️ **Keyboard entry (1.2)** / **הקלדה** — `DD/MM/YYYY` masked typing with validation; wheel to change month; refocus replaces the value for quick edits
-- ⭐ **Shared Hebrew + Gregorian display (new in 1.1)** — recommended for new forms (`showGregorian`)
+- 🏷️ **Marked days (1.3)** / **ימים מסומנים** — `markedDates` / `getDayMeta` with optional corner badge
+- 📆 **Date range picker (1.3)** / **בורר טווח תאריכים** — `HebrewDateRangePicker` (one field, `calendars` 1 or 2, hover preview, keyboard mask)
+- ♿ **Accessibility (1.2)** / **נגישות** — Named controls, dialog focus trap, arrow keys, `Enter` / `Escape`
+- ⌨️ **Keyboard entry (1.2 / 1.3)** / **הקלדה** — `DD/MM/YYYY` (single) and `DD/MM/YYYY – DD/MM/YYYY` (range)
+- ⭐ **Shared Hebrew + Gregorian display (1.1)** — `showGregorian`
 - 📐 **Fits the viewport** - Flips above or below the field; the day grid scrolls if space is still tight
-- 🎨 **CSS variable theming** - Override `--rhdp-primary` without `!important`
-- 🔒 **Form-friendly** - `id` for external labels, `allowClear={false}` for required fields, `disabled`, `minDate` / `maxDate`, `isDateDisabled`, hide built-in label
+- 🎨 **CSS variable theming** - Override `--rhdp-primary`, `--rhdp-marked`, `--rhdp-range`, …
+- 🔒 **Form-friendly** - `id`, `allowClear`, `disabled`, `minDate` / `maxDate`, `isDateDisabled`, `label={null}`
 - 🌐 **RTL by default** - `dir` also applies to the portal popup
 - 🎯 **TypeScript Support** - Definitions include all public props
 - 🎪 **Portal Support** - Optional rendering outside overflow containers
@@ -240,12 +305,33 @@ function UserForm() {
 | `minDate`        | `string`        | `undefined`     | Inclusive minimum ISO date. Also expands the year list                                            |
 | `maxDate`        | `string`        | `undefined`     | Inclusive maximum ISO date. Also expands the year list                                            |
 | `isDateDisabled` | `function`      | `undefined`     | `(isoDate) => boolean` — block specific days in the grid                                          |
+| `markedDates`    | `Record<string, DayMeta>` | `undefined` | Map ISO → `{ badge?, className?, title? }` (new in 1.3)                                           |
+| `getDayMeta`     | `function`      | `undefined`     | `(isoDate) => DayMeta | undefined` — merges with `markedDates`; function wins on overlap (1.3)    |
 | `showGregorian`  | `boolean`       | `false`         | Hebrew grid + Gregorian day numbers and month/year bar                                            |
 | `usePortal`      | `boolean`       | `false`         | Render the calendar with a React Portal (needed inside `overflow: hidden`)                        |
 | `dir`            | `"rtl" | "ltr"` | `"rtl"`         | Direction of this picker only, including the portal popup                                         |
 | `className`      | `string`        | `undefined`     | Extra class on the field wrapper (set CSS variables here)                                         |
 | `popupClassName` | `string`        | `undefined`     | Extra class on the calendar popup                                                                 |
+| `ariaInvalid`    | `boolean`       | `undefined`     | Maps to `aria-invalid` on the focusable input                                                     |
+| `ariaDescribedBy`| `string`        | `undefined`     | Maps to `aria-describedby` on the focusable input (e.g. error text id)                            |
 
+`DayMeta`: `{ badge?: string; className?: string; title?: string }`
+
+`labels.weekdays` — optional 7 full weekday names (Sunday→Saturday) for screen readers; the visible letters stay א–ש.
+
+### HebrewDateRangePicker Props (1.3)
+
+Same practical props as the single picker (`minDate`, `maxDate`, `isDateDisabled`, `markedDates`, `getDayMeta`, `showGregorian`, `usePortal`, `dir`, `disabled`, `allowClear`, `labels`, `className`, `popupClassName`, `label`, `id`), except:
+
+| Prop           | Type                 | Description |
+| -------------- | -------------------- | ----------- |
+| `value`        | `{ start, end }`     | Controlled range; each side ISO `YYYY-MM-DD` or `null` |
+| `defaultValue` | `{ start, end }`     | Uncontrolled initial range |
+| `onChange`     | `function`           | `(event) => void` — `event.target.value` is `{ start, end }` |
+| `calendars`    | `1 \| 2`             | Month panels in the popup. Default `2` (side by side). Use `1` for a single month |
+| `ariaInvalid` / `ariaDescribedBy` | same as single | Forwarded to the focusable input |
+
+`labels.rangeSeparator` (default ` – `) is used in the Hebrew display and the keyboard mask. Same calendar a11y improvements apply (shared `CalendarPopup`).
 
 ### Usage Modes / מצבי שימוש
 
@@ -276,7 +362,7 @@ Default accent is `#4da6ff`. Override CSS variables on `className` (works with P
 <HebrewDatePicker className="my-datepicker" showGregorian />
 ```
 
-Useful variables: `--rhdp-primary`, `--rhdp-on-primary`, `--rhdp-surface`, `--rhdp-text`, `--rhdp-border`, `--rhdp-font`, `--rhdp-shadow`, `--rhdp-radius`, `--rhdp-gregorian`, `--rhdp-gregorian-bar`.
+Useful variables: `--rhdp-primary`, `--rhdp-on-primary`, `--rhdp-surface`, `--rhdp-text`, `--rhdp-border`, `--rhdp-font`, `--rhdp-shadow`, `--rhdp-radius`, `--rhdp-gregorian`, `--rhdp-gregorian-bar`, `--rhdp-marked`, `--rhdp-marked-badge`, `--rhdp-range`, `--rhdp-range-endpoint`, `--rhdp-tooltip-bg`, `--rhdp-tooltip-text`.
 
 `popupClassName` styles the opened calendar when it is rendered with `usePortal` (outside the field wrapper).
 

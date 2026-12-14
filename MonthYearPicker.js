@@ -69,6 +69,7 @@ const MonthYearPickerOverlay = ({
             type="button"
             data-month={month.dataMonth}
             className="rhdp-picker-item"
+            aria-pressed={Boolean(month.selected)}
             onClick={() => pickMonth(month.id)}
             style={pickerItemStyle(month.selected)}
           >
@@ -83,6 +84,7 @@ const MonthYearPickerOverlay = ({
             type="button"
             data-year={year.dataYear ?? year.id}
             className="rhdp-picker-item"
+            aria-pressed={Boolean(year.selected)}
             onClick={() => pickYear(year.id)}
             style={pickerItemStyle(year.selected)}
           >

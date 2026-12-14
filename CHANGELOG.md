@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-14
+
+### Added
+- `markedDates` and `getDayMeta` on `HebrewDatePicker` / `CalendarPopup` — optional day badge, className, and title (styled black tooltip via `--rhdp-tooltip-bg` / `--rhdp-tooltip-text`)
+- `HebrewDateRangePicker` — single field + range selection with keyboard mask `DD/MM/YYYY – DD/MM/YYYY`
+- `calendars={1|2}` on the range picker (default `2` side-by-side months); hover preview after choosing start; field shows `start – …` immediately
+- Shared calendar core (`selectionMode` on `CalendarPopup`) and `popupShell` helpers for portal positioning / theme vars
+- CSS variables: `--rhdp-marked`, `--rhdp-marked-badge`, `--rhdp-range`, `--rhdp-range-endpoint`, `--rhdp-range-preview`, `--rhdp-tooltip-bg`, `--rhdp-tooltip-text`
+- `ariaInvalid` / `ariaDescribedBy` on single and range pickers (forwarded to the focusable input)
+- Accessibility: month/year controls announce current value; full day labels (Hebrew + Gregorian); full weekday names; `aria-pressed` in month/year lists; polite live region on month change; `role="row"` in the day grid
+- `labels.weekdays` for custom accessible weekday names
+- Demo refresh for marked days, range picker, and layout polish; README / TypeScript updates
+
+### Changed
+- Version bump minor (additive API only; existing `HebrewDatePicker` props unchanged)
+
 ## [1.2.1] - 2026-12-10
 
 ### Fixed

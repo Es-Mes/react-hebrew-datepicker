@@ -4,7 +4,7 @@ import { IoCalendarOutline } from "react-icons/io5";
 import { HDate } from "@hebcal/core";
 import './HebrewDatePicker.css';
 import CalendarPopup from "./CalendarPopup";
-import { isIsoDisabled, isoToLocalDate } from "./dateUtils";
+import { formatHebrewDate, isIsoDisabled, isoToLocalDate } from "./dateUtils";
 import {
   canAppendDateDigit,
   extractDateDigits,
@@ -15,6 +15,12 @@ import {
   parseDigitsToIso,
   parseTypedGregorianDate,
 } from "./dateInputMask";
+import {
+  POPUP_WIDTH,
+  GREGORIAN_POPUP_WIDTH,
+  readThemeVars,
+  computeCalendarPosition,
+} from "./popupShell";
 
 const DEFAULT_LABELS = {
   placeholder: "בחר תאריך עברי",
@@ -28,87 +34,6 @@ const DEFAULT_LABELS = {
   chooseGregorianMonthYear: "בחירת חודש ושנה לועזיים",
   calendarDialog: "בחירת תאריך עברי",
   dayGrid: "ימי החודש",
-};
-
-const THEME_VARS = [
-  "--rhdp-primary",
-  "--rhdp-on-primary",
-  "--rhdp-surface",
-  "--rhdp-text",
-  "--rhdp-muted",
-  "--rhdp-border",
-  "--rhdp-day-border",
-  "--rhdp-divider",
-  "--rhdp-disabled-bg",
-  "--rhdp-disabled-text",
-  "--rhdp-font",
-  "--rhdp-shadow",
-  "--rhdp-radius",
-  "--rhdp-gregorian",
-  "--rhdp-gregorian-bar",
-];
-
-const POPUP_WIDTH = 272;
-const GREGORIAN_POPUP_WIDTH = 280;
-const POPUP_GAP = 8;
-const VIEWPORT_MARGIN = 8;
-const MAX_POPUP_HEIGHT = 520;
-const FALLBACK_POPUP_HEIGHT = 360;
-
-const readThemeVars = (element) => {
-  if (!element) return {};
-  const computed = getComputedStyle(element);
-  const style = {};
-  THEME_VARS.forEach((name) => {
-    const value = computed.getPropertyValue(name).trim();
-    if (value) style[name] = value;
-  });
-  return style;
-};
-
-const measureNaturalHeight = (popupEl) => {
-  if (!popupEl) return FALLBACK_POPUP_HEIGHT;
-  const body = popupEl.querySelector(".rhdp-calendar-body");
-  const header = popupEl.querySelector(".rhdp-popup-header");
-  const footer = popupEl.querySelector(".rhdp-footer-actions");
-  if (!body) return popupEl.scrollHeight || FALLBACK_POPUP_HEIGHT;
-  const styles = getComputedStyle(popupEl);
-  const pad = (parseFloat(styles.paddingTop) || 0) + (parseFloat(styles.paddingBottom) || 0);
-  return (header?.offsetHeight || 0) + body.scrollHeight + (footer?.offsetHeight || 0) + pad;
-};
-
-const computeCalendarPosition = (inputEl, popupEl, usePortal, popupWidth = POPUP_WIDTH) => {
-  const rect = inputEl.getBoundingClientRect();
-  const naturalHeight = measureNaturalHeight(popupEl);
-  const spaceBelow = window.innerHeight - rect.bottom;
-  const spaceAbove = rect.top;
-  const openAbove = spaceBelow < naturalHeight + POPUP_GAP && spaceAbove > spaceBelow;
-  const available = (openAbove ? spaceAbove : spaceBelow) - POPUP_GAP - VIEWPORT_MARGIN;
-  const maxHeight = Math.max(0, Math.min(MAX_POPUP_HEIGHT, available));
-
-  if (!usePortal) {
-    return {
-      top: openAbove ? "auto" : `calc(100% + ${POPUP_GAP}px)`,
-      bottom: openAbove ? `calc(100% + ${POPUP_GAP}px)` : "auto",
-      left: 0,
-      maxHeight,
-    };
-  }
-
-  const visualHeight = Math.min(popupEl?.offsetHeight || naturalHeight, maxHeight || naturalHeight);
-  let left = rect.left + window.scrollX + (rect.width - popupWidth) / 2;
-  const minLeft = window.scrollX + 10;
-  const maxLeft = window.scrollX + window.innerWidth - popupWidth - 10;
-  left = Math.max(minLeft, Math.min(left, maxLeft));
-
-  return {
-    top: openAbove
-      ? rect.top + window.scrollY - visualHeight - POPUP_GAP
-      : rect.bottom + window.scrollY + POPUP_GAP,
-    bottom: "auto",
-    left,
-    maxHeight,
-  };
 };
 
 const HebrewDatePicker = ({
@@ -130,6 +55,10 @@ const HebrewDatePicker = ({
   popupClassName,
   showGregorian = false,
   allowClear = true,
+  markedDates,
+  getDayMeta,
+  ariaInvalid,
+  ariaDescribedBy,
 }) => {
   const resolvedLabel = label === undefined ? "בחר תאריך" : label;
   const showLabel = typeof resolvedLabel === "string";
@@ -412,6 +341,8 @@ const HebrewDatePicker = ({
     showGregorian,
     dir,
     returnFocusRef,
+    markedDates,
+    getDayMeta,
   };
 
   return (
@@ -451,6 +382,8 @@ const HebrewDatePicker = ({
             disabled={disabled}
             readOnly={!isEditing}
             aria-disabled={disabled}
+            aria-invalid={ariaInvalid}
+            aria-describedby={ariaDescribedBy}
             aria-haspopup="dialog"
             aria-expanded={showCalendar}
             autoComplete="off"
@@ -517,41 +450,6 @@ const HebrewDatePicker = ({
       )}
     </div>
   );
-};
-
-const hebrewMonths = [
-  "ניסן", "אייר", "סיוון", "תמוז", "אב", "אלול",
-  "תשרי", "חשוון", "כסלו", "טבת", "שבט", "אדר א׳", "אדר ב׳"
-];
-
-const hebrewNumber = (num) => {
-  const hebrewDigits = ["", "א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט", "י"];
-  const tens = ["", "י", "כ", "ל"];
-  if (num === 15) return "טו";
-  if (num === 16) return "טז";
-  if (num <= 10) return hebrewDigits[num];
-  if (num < 20) return "י" + hebrewDigits[num - 10];
-  if (num <= 30) {
-    const ten = Math.floor(num / 10);
-    const unit = num % 10;
-    return tens[ten] + hebrewDigits[unit];
-  }
-  return num;
-};
-
-const formatHebrewDate = (hdate) => {
-  try {
-    const day = hdate.getDate();
-    let monthIndex = hdate.getMonth() - 1;
-    if (monthIndex === 11 && !hdate.isLeapYear()) monthIndex = 11;
-    else if (monthIndex === 12 && !hdate.isLeapYear()) monthIndex = 11;
-    const month = hebrewMonths[monthIndex] || "";
-    const year = hdate.renderGematriya().split(" ").pop();
-    return `${hebrewNumber(day)} ${month} ${year}`;
-  } catch (e) {
-    console.error('Error formatting Hebrew date:', e);
-    return 'שגיאה בתאריך';
-  }
 };
 
 export default HebrewDatePicker;
