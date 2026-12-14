@@ -1,3 +1,35 @@
+export interface DayMeta {
+    /** Short label shown as a corner badge on the day cell */
+    badge?: string;
+    /** Extra class on the day button */
+    className?: string;
+    /** Native title / tooltip on the day cell */
+    title?: string;
+}
+
+export interface DatePickerLabels {
+    placeholder?: string;
+    /** Shown while editing (default hints at DD/MM/YYYY with auto slashes) */
+    placeholderKeyboard?: string;
+    today?: string;
+    clear?: string;
+    nextMonth?: string;
+    prevMonth?: string;
+    /** Accessible name for the calendar icon button */
+    openCalendar?: string;
+    chooseMonthYear?: string;
+    /** Accessible name for the Gregorian month/year bar (defaults to `chooseMonthYear`) */
+    chooseGregorianMonthYear?: string;
+    calendarDialog?: string;
+    dayGrid?: string;
+    /** 12 Gregorian month names, January first */
+    gregorianMonths?: string[];
+    /** Full weekday names Sunday→Saturday for accessible column headers. Visual short letters stay the same. */
+    weekdays?: string[];
+    /** Separator between start and end in range display / keyboard mask. Default ` – ` */
+    rangeSeparator?: string;
+}
+
 export interface HebrewDatePickerProps {
     /** The name attribute for the input field */
     name: string;
@@ -38,6 +70,12 @@ export interface HebrewDatePickerProps {
     /** Return true to block a specific ISO date in the calendar */
     isDateDisabled?: (isoDate: string) => boolean;
 
+    /** Mark specific ISO dates with badge / class / title */
+    markedDates?: Record<string, DayMeta>;
+
+    /** Dynamic per-day meta; merges with `markedDates` and wins on overlapping fields */
+    getDayMeta?: (isoDate: string) => DayMeta | undefined;
+
     /** Whether to render the calendar popup using React Portal */
     usePortal?: boolean;
 
@@ -52,25 +90,49 @@ export interface HebrewDatePickerProps {
 
     /** Show Gregorian day numbers and a Gregorian month/year bar. Off by default. */
     showGregorian?: boolean;
+
+    /** Maps to `aria-invalid` on the focusable input (form error state). */
+    ariaInvalid?: boolean;
+
+    /** Maps to `aria-describedby` on the focusable input (e.g. error message id). */
+    ariaDescribedBy?: string;
 }
 
-export interface DatePickerLabels {
-    placeholder?: string;
-    /** Shown while editing (default hints at DD/MM/YYYY with auto slashes) */
-    placeholderKeyboard?: string;
-    today?: string;
-    clear?: string;
-    nextMonth?: string;
-    prevMonth?: string;
-    /** Accessible name for the calendar icon button */
-    openCalendar?: string;
-    chooseMonthYear?: string;
-    /** Accessible name for the Gregorian month/year bar (defaults to `chooseMonthYear`) */
-    chooseGregorianMonthYear?: string;
-    calendarDialog?: string;
-    dayGrid?: string;
-    /** 12 Gregorian month names, January first */
-    gregorianMonths?: string[];
+export type HebrewDateRangeValue = {
+    start: string | null;
+    end: string | null;
+};
+
+export interface HebrewDateRangePickerProps {
+    name: string;
+    id?: string;
+    allowClear?: boolean;
+    value?: HebrewDateRangeValue;
+    defaultValue?: HebrewDateRangeValue;
+    onChange?: (event: { target: { name: string; value: HebrewDateRangeValue } }) => void;
+    required?: boolean;
+    label?: string | null;
+    disabled?: boolean;
+    labels?: DatePickerLabels;
+    minDate?: string;
+    maxDate?: string;
+    isDateDisabled?: (isoDate: string) => boolean;
+    markedDates?: Record<string, DayMeta>;
+    getDayMeta?: (isoDate: string) => DayMeta | undefined;
+    usePortal?: boolean;
+    dir?: 'rtl' | 'ltr';
+    className?: string;
+    popupClassName?: string;
+    showGregorian?: boolean;
+    /**
+     * Number of month panels in the popup.
+     * `2` = from/to side by side (default). `1` = single month.
+     */
+    calendars?: 1 | 2;
+    /** Maps to `aria-invalid` on the focusable input (form error state). */
+    ariaInvalid?: boolean;
+    /** Maps to `aria-describedby` on the focusable input (e.g. error message id). */
+    ariaDescribedBy?: string;
 }
 
 export interface CalendarPopupProps {
@@ -122,6 +184,14 @@ export interface CalendarPopupProps {
     minDate?: string;
     maxDate?: string;
     isDateDisabled?: (isoDate: string) => boolean;
+    markedDates?: Record<string, DayMeta>;
+    getDayMeta?: (isoDate: string) => DayMeta | undefined;
+    selectionMode?: 'single' | 'range';
+    rangeStart?: string | null;
+    rangeEnd?: string | null;
+    onRangeChange?: (event: { target: { name: string; value: HebrewDateRangeValue } }) => void;
+    /** For range mode: 1 month or 2 months side by side. Default 1 on CalendarPopup. */
+    calendars?: 1 | 2;
     showGregorian?: boolean;
     dir?: 'rtl' | 'ltr';
 
@@ -130,7 +200,8 @@ export interface CalendarPopupProps {
 }
 
 declare const HebrewDatePicker: React.FC<HebrewDatePickerProps>;
+declare const HebrewDateRangePicker: React.FC<HebrewDateRangePickerProps>;
 declare const CalendarPopup: React.FC<CalendarPopupProps>;
 
-export { CalendarPopup };
+export { CalendarPopup, HebrewDateRangePicker };
 export default HebrewDatePicker;

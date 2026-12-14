@@ -4,9 +4,12 @@ import { FaCaretDown } from "react-icons/fa";
 import { HDate } from "@hebcal/core";
 import {
   addHebrewMonths,
+  formatHebrewDate,
   hebrewDayToIso,
   isIsoDisabled,
+  isIsoInRange,
   moveHebrewDay,
+  resolveDayMeta,
 } from "./dateUtils";
 import MonthYearPickerOverlay, {
   emptyPickerTouched,
@@ -21,10 +24,30 @@ const hebrewMonths = [
 
 const daysOfWeek = ["א", "ב", "ג", "ד", "ה", "ו", "ש"];
 
+const DEFAULT_WEEKDAY_NAMES = [
+  "יום ראשון", "יום שני", "יום שלישי", "יום רביעי", "יום חמישי", "יום שישי", "שבת",
+];
+
 const DEFAULT_GREGORIAN_MONTHS = [
   "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני",
   "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר",
 ];
+
+const chunkWeeks = (days) => {
+  const padded = [...days];
+  while (padded.length % 7 !== 0) padded.push(null);
+  const rows = [];
+  for (let i = 0; i < padded.length; i += 7) {
+    rows.push(padded.slice(i, i + 7));
+  }
+  return rows;
+};
+
+const formatGregorianFull = (date) => {
+  const dd = String(date.getDate()).padStart(2, "0");
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  return `${dd}/${mm}/${date.getFullYear()}`;
+};
 
 const hebrewNumber = (num) => {
   const hebrewDigits = ["", "א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט", "י"];
@@ -103,7 +126,16 @@ const CalendarPopup = ({
   showGregorian = false,
   dir = "rtl",
   returnFocusRef,
+  markedDates,
+  getDayMeta,
+  selectionMode = "single",
+  rangeStart = null,
+  rangeEnd = null,
+  onRangeChange,
+  calendars = 1,
 }) => {
+  const isRangeMode = selectionMode === "range";
+  const isDualCalendars = isRangeMode && Number(calendars) === 2;
   const yearScrollRef = useRef(null);
   const calendarBodyRef = useRef(null);
   const gregorianMonthScrollRef = useRef(null);
@@ -111,12 +143,14 @@ const CalendarPopup = ({
   const dayButtonRefs = useRef({});
   const [showGregorianPicker, setShowGregorianPicker] = useState(false);
   const [focusedDay, setFocusedDay] = useState(null);
+  const [hoverIso, setHoverIso] = useState(null);
   const [pickerTouched, setPickerTouched] = useState({ month: false, year: false });
   const gregorianMonths = labels.gregorianMonths?.length === 12
     ? labels.gregorianMonths
     : DEFAULT_GREGORIAN_MONTHS;
 
-  const calendarDialogLabel = labels.calendarDialog || "בחירת תאריך עברי";
+  const calendarDialogLabel = labels.calendarDialog
+    || (isRangeMode ? "בחירת טווח תאריכים עברי" : "בחירת תאריך עברי");
 
   const closeCalendar = useCallback(() => {
     setShowCalendar(false);
@@ -127,21 +161,35 @@ const CalendarPopup = ({
     });
   }, [returnFocusRef, setShowCalendar, setShowMonthYearPicker]);
 
+  const emitRange = useCallback((next) => {
+    onRangeChange?.({ target: { name, value: next } });
+  }, [name, onRangeChange]);
+
   const initialFocusDay = useMemo(() => {
     const month = currentHDate.getMonth();
     const year = currentHDate.getFullYear();
-    const selectedInView =
-      selectedHDate.getMonth() === month &&
-      selectedHDate.getFullYear() === year
-        ? selectedHDate.getDate()
-        : null;
-    if (selectedInView) return selectedInView;
+    if (isRangeMode) {
+      const focusIso = rangeEnd || rangeStart;
+      if (focusIso) {
+        const focusH = new HDate(new Date(`${focusIso}T12:00:00`));
+        if (focusH.getMonth() === month && focusH.getFullYear() === year) {
+          return focusH.getDate();
+        }
+      }
+    } else {
+      const selectedInView =
+        selectedHDate.getMonth() === month &&
+        selectedHDate.getFullYear() === year
+          ? selectedHDate.getDate()
+          : null;
+      if (selectedInView) return selectedInView;
+    }
     const today = new HDate();
     if (today.getMonth() === month && today.getFullYear() === year) {
       return today.getDate();
     }
     return 1;
-  }, [currentHDate, selectedHDate]);
+  }, [currentHDate, isRangeMode, rangeEnd, rangeStart, selectedHDate]);
 
   useEffect(() => {
     setFocusedDay(initialFocusDay);
@@ -215,21 +263,69 @@ const CalendarPopup = ({
     return () => clearTimeout(timeoutId);
   }, [showGregorianPicker, currentHDate]);
 
-  const firstOfMonth = new HDate(1, currentHDate.getMonth(), currentHDate.getFullYear());
-  const firstWeekday = firstOfMonth.getDay();
-  const daysInMonth = currentHDate.daysInMonth();
-
-  const daysArray = Array(firstWeekday).fill(null).concat(
-    Array.from({ length: daysInMonth }, (_, i) => i + 1)
-  );
-
-  const handleSelect = (day) => {
+  const handleSelectDay = (day, month, year) => {
     if (!day) return;
-    const iso = hebrewDayToIso(day, currentHDate.getMonth(), currentHDate.getFullYear());
+    const iso = hebrewDayToIso(day, month, year);
     if (isIsoDisabled(iso, minDate, maxDate, isDateDisabled)) return;
+
+    if (isRangeMode) {
+      setHoverIso(null);
+      // Restart range when complete, or when starting fresh
+      if (!rangeStart || (rangeStart && rangeEnd)) {
+        emitRange({ start: iso, end: null });
+        return;
+      }
+      let start = rangeStart;
+      let end = iso;
+      if (end < start) {
+        start = iso;
+        end = rangeStart;
+      }
+      emitRange({ start, end });
+      closeCalendar();
+      return;
+    }
+
     onChange?.({ target: { name, value: iso } });
     closeCalendar();
   };
+
+  const handleSelect = (day) => {
+    handleSelectDay(day, currentHDate.getMonth(), currentHDate.getFullYear());
+  };
+
+  useEffect(() => {
+    if (!isRangeMode || rangeEnd || !rangeStart) {
+      setHoverIso(null);
+    }
+  }, [isRangeMode, rangeEnd, rangeStart]);
+
+  const previewEnd = isRangeMode && rangeStart && !rangeEnd ? hoverIso : null;
+  const visualRange = useMemo(() => {
+    if (!isRangeMode || !rangeStart) return { start: null, end: null, isPreview: false };
+    const end = rangeEnd || previewEnd;
+    if (!end) return { start: rangeStart, end: null, isPreview: false };
+    if (rangeStart <= end) return { start: rangeStart, end, isPreview: Boolean(previewEnd) };
+    return { start: end, end: rangeStart, isPreview: Boolean(previewEnd) };
+  }, [isRangeMode, previewEnd, rangeEnd, rangeStart]);
+
+  const rightHDate = useMemo(
+    () => (isDualCalendars ? addHebrewMonths(currentHDate, 1) : null),
+    [currentHDate, isDualCalendars],
+  );
+
+  const buildDaysArray = (hdate) => {
+    const firstOfMonth = new HDate(1, hdate.getMonth(), hdate.getFullYear());
+    const firstWeekday = firstOfMonth.getDay();
+    const daysInMonth = hdate.daysInMonth();
+    return Array(firstWeekday).fill(null).concat(
+      Array.from({ length: daysInMonth }, (_, i) => i + 1)
+    );
+  };
+
+  const monthTitle = (hdate) => (
+    `${hebrewMonths[hdate.getMonth() - 1]} ${new HDate(1, hdate.getMonth(), hdate.getFullYear()).renderGematriya().split(" ").pop()}`
+  );
 
   const dayKeyDelta = (key) => {
     const forward = dir === "rtl" ? -1 : 1;
@@ -338,6 +434,187 @@ const CalendarPopup = ({
     setShowGregorianPicker((prev) => !prev);
   };
 
+  const popupWidth = isDualCalendars
+    ? (showGregorian ? 576 : 560)
+    : (showGregorian ? 280 : 272);
+
+  const weekdayNames = labels.weekdays?.length === 7 ? labels.weekdays : DEFAULT_WEEKDAY_NAMES;
+  const gridGap = showGregorian ? 2 : 3;
+  const rowStyle = {
+    display: "grid",
+    gridTemplateColumns: "repeat(7, 1fr)",
+    gap: gridGap,
+    textAlign: "center",
+  };
+
+  const renderDayCell = (day, cellKey, month, year, isPrimary) => {
+    if (!day) return <div key={cellKey} role="gridcell" />;
+    const iso = hebrewDayToIso(day, month, year);
+    const dayDisabled = isIsoDisabled(iso, minDate, maxDate, isDateDisabled);
+    const dayMeta = resolveDayMeta(iso, markedDates, getDayMeta);
+    const gregDate = gregorianDateForHebrewDay(day, month, year);
+    const gregorianDay = showGregorian ? gregDate.getDate() : null;
+    const hebrewLabel = formatHebrewDate(new HDate(day, month, year));
+    const dayAriaLabel = [
+      hebrewLabel,
+      showGregorian ? formatGregorianFull(gregDate) : null,
+      dayMeta?.title || null,
+    ].filter(Boolean).join(", ");
+    const isSelected = !isRangeMode &&
+      selectedHDate.getDate() === day &&
+      selectedHDate.getMonth() === month &&
+      selectedHDate.getFullYear() === year;
+    const isRangeStart = isRangeMode && rangeStart === iso;
+    const isRangeEnd = isRangeMode && rangeEnd === iso;
+    const isPreviewEndpoint = Boolean(visualRange.isPreview) && previewEnd === iso;
+    const isRangeEndpoint = isRangeStart || isRangeEnd;
+    const isInRange = isRangeMode && isIsoInRange(iso, visualRange.start, visualRange.end);
+    const isPreviewInRange = visualRange.isPreview && isInRange && !isRangeEndpoint;
+    const isMarked = Boolean(dayMeta);
+    const tabFocus = isPrimary && focusedDay === day ? 0 : -1;
+    const dayClassName = [
+      "date-picker-day",
+      isSelected && "selected",
+      dayDisabled && "disabled",
+      showGregorian && "rhdp-day-dual",
+      isMarked && "marked",
+      isInRange && "in-range",
+      isPreviewInRange && "in-range-preview",
+      isRangeStart && "range-start",
+      isRangeEnd && "range-end",
+      isPreviewEndpoint && "range-preview-end",
+      dayMeta?.className,
+    ].filter(Boolean).join(" ");
+
+    let backgroundColor = "var(--rhdp-surface, #ffffff)";
+    let color = "var(--rhdp-text, #444)";
+    if (dayDisabled) {
+      backgroundColor = "var(--rhdp-disabled-bg, #f3f4f6)";
+      color = "var(--rhdp-disabled-text, #9ca3af)";
+    } else if (isSelected || isRangeEndpoint) {
+      backgroundColor = isRangeEndpoint
+        ? "var(--rhdp-range-endpoint, var(--rhdp-primary, #4da6ff))"
+        : "var(--rhdp-primary, #4da6ff)";
+      color = "var(--rhdp-on-primary, #ffffff)";
+    } else if (isPreviewEndpoint) {
+      backgroundColor = "var(--rhdp-range-endpoint, var(--rhdp-primary, #4da6ff))";
+      color = "var(--rhdp-on-primary, #ffffff)";
+    } else if (isInRange) {
+      backgroundColor = visualRange.isPreview
+        ? "var(--rhdp-range-preview, rgba(77, 166, 255, 0.14))"
+        : "var(--rhdp-range, rgba(77, 166, 255, 0.22))";
+    } else if (isMarked) {
+      backgroundColor = "var(--rhdp-marked, rgba(77, 166, 255, 0.12))";
+    }
+
+    return (
+      <button
+        key={cellKey}
+        type="button"
+        ref={(el) => {
+          if (el && isPrimary) dayButtonRefs.current[day] = el;
+        }}
+        role="gridcell"
+        disabled={dayDisabled}
+        aria-disabled={dayDisabled}
+        tabIndex={dayDisabled ? -1 : tabFocus}
+        aria-selected={isSelected || isRangeEndpoint}
+        aria-label={dayAriaLabel}
+        onKeyDown={(event) => isPrimary && !dayDisabled && handleDayKeyDown(event, day)}
+        onClick={() => handleSelectDay(day, month, year)}
+        onFocus={() => isPrimary && setFocusedDay(day)}
+        onMouseEnter={() => {
+          if (isRangeMode && rangeStart && !rangeEnd && !dayDisabled) {
+            setHoverIso(iso);
+          }
+        }}
+        onMouseLeave={() => {
+          if (hoverIso === iso) setHoverIso(null);
+        }}
+        className={dayClassName}
+        style={{
+          position: "relative",
+          minWidth: showGregorian ? 34 : 32,
+          minHeight: showGregorian ? 34 : 32,
+          backgroundColor,
+          color,
+          borderRadius: 8,
+          fontSize: 14,
+          cursor: dayDisabled ? "not-allowed" : "pointer",
+          padding: showGregorian ? 0 : 6,
+          transition: "border .15s,background .15s,color .15s",
+          boxSizing: "border-box",
+          margin: 0,
+          opacity: isPreviewEndpoint ? 0.85 : undefined,
+          borderColor: isMarked && !isSelected && !isRangeEndpoint
+            ? "var(--rhdp-marked-badge, var(--rhdp-primary, #4da6ff))"
+            : undefined,
+        }}
+      >
+        {dayMeta?.badge != null && dayMeta.badge !== "" && (
+          <span className="rhdp-day-badge" aria-hidden="true">{dayMeta.badge}</span>
+        )}
+        {dayMeta?.title ? (
+          <span className="rhdp-day-tooltip" role="tooltip">{dayMeta.title}</span>
+        ) : null}
+        <span className={showGregorian ? "rhdp-hebrew-day" : undefined} aria-hidden="true">
+          {hebrewNumber(day)}
+        </span>
+        {showGregorian && (
+          <span className="rhdp-gregorian-day" aria-hidden="true">{gregorianDay}</span>
+        )}
+      </button>
+    );
+  };
+
+  const renderMonthGrid = (hdate, { isPrimary = true, showPanelTitle = false } = {}) => {
+    const month = hdate.getMonth();
+    const year = hdate.getFullYear();
+    const weekRows = chunkWeeks(buildDaysArray(hdate));
+    return (
+      <div className={["rhdp-month-panel", isDualCalendars && "rhdp-month-panel-dual"].filter(Boolean).join(" ")}>
+        {showPanelTitle && (
+          <div className="rhdp-month-panel-title" aria-hidden="true">{monthTitle(hdate)}</div>
+        )}
+        <div
+          key={hdate.toString()}
+          role="grid"
+          aria-label={labels.dayGrid || "ימי החודש"}
+          className={`calendar-days ${isPrimary ? (transitionDirection === "forward" ? "slide-right" : "slide-left") : ""}`}
+          style={{ display: "flex", flexDirection: "column", gap: gridGap }}
+        >
+          <div role="row" style={rowStyle}>
+            {daysOfWeek.map((d, idx) => (
+              <div
+                key={d}
+                role="columnheader"
+                className="rhdp-weekday"
+                aria-label={weekdayNames[idx]}
+                style={{ fontWeight: "bold", color: "var(--rhdp-primary, #4da6ff)" }}
+              >
+                <span aria-hidden="true">{d}</span>
+              </div>
+            ))}
+          </div>
+          {weekRows.map((week, rowIndex) => (
+            <div key={`week-${rowIndex}`} role="row" style={rowStyle}>
+              {week.map((day, colIndex) => renderDayCell(day, `d-${rowIndex}-${colIndex}`, month, year, isPrimary))}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const hebrewMonthActionLabel = labels.chooseMonthYear || "בחירת חודש ושנה";
+  const hebrewMonthButtonLabel = isDualCalendars && rightHDate
+    ? `${monthTitle(currentHDate)} – ${monthTitle(rightHDate)}, ${hebrewMonthActionLabel}`
+    : `${monthTitle(currentHDate)}, ${hebrewMonthActionLabel}`;
+  const gregorianMonthButtonLabel = `${gregorianBarLabel}, ${chooseGregorianMonthYearLabel}`;
+  const monthLiveLabel = isDualCalendars && rightHDate
+    ? `${monthTitle(currentHDate)} – ${monthTitle(rightHDate)}`
+    : monthTitle(currentHDate);
+
   return (
     <>
       <div
@@ -351,7 +628,13 @@ const CalendarPopup = ({
         aria-modal="true"
         aria-label={calendarDialogLabel}
         onKeyDown={handlePopupKeyDown}
-        className={["rhdp-popup", "calendar-popup", showGregorian && "rhdp-popup-gregorian", popupClassName].filter(Boolean).join(" ")}
+        className={[
+          "rhdp-popup",
+          "calendar-popup",
+          showGregorian && "rhdp-popup-gregorian",
+          isDualCalendars && "rhdp-popup-dual",
+          popupClassName,
+        ].filter(Boolean).join(" ")}
         dir={dir}
         style={{
           position: "absolute",
@@ -362,7 +645,7 @@ const CalendarPopup = ({
           borderRadius: "var(--rhdp-radius, 12px)",
           boxShadow: "var(--rhdp-shadow, 0 4px 15px rgba(0,0,0,0.3))",
           padding: showGregorian ? "10px 12px" : 12,
-          width: showGregorian ? 280 : 272,
+          width: popupWidth,
           maxHeight: Number.isFinite(calendarPos.maxHeight) ? calendarPos.maxHeight : undefined,
           overflow: "hidden",
           boxSizing: "border-box",
@@ -387,9 +670,13 @@ const CalendarPopup = ({
               }}
               onClick={openHebrewPicker}
               aria-expanded={showMonthYearPicker}
-              aria-label={labels.chooseMonthYear || "בחירת חודש ושנה"}
+              aria-label={hebrewMonthButtonLabel}
             >
-              {hebrewMonths[currentHDate.getMonth() - 1]} {new HDate(1, currentHDate.getMonth(), currentHDate.getFullYear()).renderGematriya().split(" ").pop()}
+              <span aria-hidden="true">
+                {isDualCalendars && rightHDate
+                  ? `${monthTitle(currentHDate)} – ${monthTitle(rightHDate)}`
+                  : monthTitle(currentHDate)}
+              </span>
               <FaCaretDown aria-hidden="true" />
             </button>
             <div style={{ display: "flex", gap: 6 }}>
@@ -445,12 +732,16 @@ const CalendarPopup = ({
               className="rhdp-gregorian-bar"
               onClick={openGregorianPicker}
               aria-expanded={showGregorianPicker}
-              aria-label={chooseGregorianMonthYearLabel}
+              aria-label={gregorianMonthButtonLabel}
             >
-              {gregorianBarLabel}
+              <span aria-hidden="true">{gregorianBarLabel}</span>
               <FaCaretDown aria-hidden="true" />
             </button>
           )}
+        </div>
+
+        <div className="rhdp-sr-only" aria-live="polite" aria-atomic="true">
+          {monthLiveLabel}
         </div>
 
         <div ref={calendarBodyRef} className="rhdp-calendar-body">
@@ -489,74 +780,14 @@ const CalendarPopup = ({
             />
           )}
 
-          <div
-            key={currentHDate.toString()}
-            role="grid"
-            aria-label={labels.dayGrid || "ימי החודש"}
-            className={`calendar-days ${transitionDirection === "forward" ? "slide-right" : "slide-left"}`}
-            style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: showGregorian ? 2 : 3, textAlign: "center" }}
-          >
-            {daysOfWeek.map((d) => (
-              <div key={d} role="columnheader" className="rhdp-weekday" style={{ fontWeight: "bold", color: "var(--rhdp-primary, #4da6ff)" }}>{d}</div>
-            ))}
-            {daysArray.map((day, i) => {
-              if (!day) return <div key={i} role="gridcell" />;
-              const iso = hebrewDayToIso(day, currentHDate.getMonth(), currentHDate.getFullYear());
-              const dayDisabled = isIsoDisabled(iso, minDate, maxDate, isDateDisabled);
-              const gregorianDay = showGregorian
-                ? gregorianDateForHebrewDay(day, currentHDate.getMonth(), currentHDate.getFullYear()).getDate()
-                : null;
-              const isSelected =
-                selectedHDate.getDate() === day &&
-                selectedHDate.getMonth() === currentHDate.getMonth() &&
-                selectedHDate.getFullYear() === currentHDate.getFullYear();
-              const tabFocus = focusedDay === day ? 0 : -1;
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  ref={(el) => {
-                    if (el) dayButtonRefs.current[day] = el;
-                  }}
-                  role="gridcell"
-                  disabled={dayDisabled}
-                  aria-disabled={dayDisabled}
-                  tabIndex={dayDisabled ? -1 : tabFocus}
-                  aria-selected={isSelected}
-                  onKeyDown={(event) => !dayDisabled && handleDayKeyDown(event, day)}
-                  onClick={() => handleSelect(day)}
-                  onFocus={() => setFocusedDay(day)}
-                  className={`date-picker-day${isSelected ? " selected" : ""}${dayDisabled ? " disabled" : ""}${showGregorian ? " rhdp-day-dual" : ""}`}
-                  style={{
-                    minWidth: showGregorian ? 34 : 32,
-                    minHeight: showGregorian ? 34 : 32,
-                    backgroundColor: dayDisabled
-                      ? "var(--rhdp-disabled-bg, #f3f4f6)"
-                      : isSelected
-                        ? "var(--rhdp-primary, #4da6ff)"
-                        : "var(--rhdp-surface, #ffffff)",
-                    color: dayDisabled
-                      ? "var(--rhdp-disabled-text, #9ca3af)"
-                      : isSelected
-                        ? "var(--rhdp-on-primary, #ffffff)"
-                        : "var(--rhdp-text, #444)",
-                    borderRadius: 8,
-                    fontSize: 14,
-                    cursor: dayDisabled ? "not-allowed" : "pointer",
-                    padding: showGregorian ? 0 : 6,
-                    transition: "border .2s,background .2s,color .2s",
-                    boxSizing: "border-box",
-                    margin: 0,
-                  }}
-                >
-                  <span className={showGregorian ? "rhdp-hebrew-day" : undefined}>{hebrewNumber(day)}</span>
-                  {showGregorian && (
-                    <span className="rhdp-gregorian-day">{gregorianDay}</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          {isDualCalendars && rightHDate ? (
+            <div className="rhdp-dual-months">
+              {renderMonthGrid(currentHDate, { isPrimary: true, showPanelTitle: true })}
+              {renderMonthGrid(rightHDate, { isPrimary: false, showPanelTitle: true })}
+            </div>
+          ) : (
+            renderMonthGrid(currentHDate, { isPrimary: true, showPanelTitle: false })
+          )}
         </div>
 
         <div className="rhdp-footer-actions">
@@ -567,6 +798,21 @@ const CalendarPopup = ({
             onClick={() => {
               setCurrentHDate(todayHDate);
               if (todayBlocked) return;
+              if (isRangeMode) {
+                if (!rangeStart || (rangeStart && rangeEnd)) {
+                  emitRange({ start: todayIso, end: null });
+                  return;
+                }
+                let start = rangeStart;
+                let end = todayIso;
+                if (end < start) {
+                  start = todayIso;
+                  end = rangeStart;
+                }
+                emitRange({ start, end });
+                closeCalendar();
+                return;
+              }
               onChange?.({ target: { name, value: todayIso } });
               closeCalendar();
             }}
@@ -579,7 +825,11 @@ const CalendarPopup = ({
               type="button"
               className="rhdp-footer-btn"
               onClick={() => {
-                onChange?.({ target: { name, value: "" } });
+                if (isRangeMode) {
+                  emitRange({ start: null, end: null });
+                } else {
+                  onChange?.({ target: { name, value: "" } });
+                }
                 closeCalendar();
               }}
             >

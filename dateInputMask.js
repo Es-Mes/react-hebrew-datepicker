@@ -125,3 +125,98 @@ export const parseTypedGregorianDate = (text) => {
   if (fromMask) return fromMask;
   return parseIsoDate(text);
 };
+
+export const RANGE_INPUT_MAX_DIGITS = DATE_INPUT_MAX_DIGITS * 2;
+const DEFAULT_RANGE_SEPARATOR = " – ";
+
+/** Keep up to 16 digits (two DDMMYYYY values). */
+export const extractRangeDateDigits = (text) => (
+  String(text ?? "").replace(/\D/g, "").slice(0, RANGE_INPUT_MAX_DIGITS)
+);
+
+export const canAppendRangeDateDigit = (digits, digitChar) => {
+  if (digits.length >= RANGE_INPUT_MAX_DIGITS) return false;
+  if (digits.length < DATE_INPUT_MAX_DIGITS) {
+    return canAppendDateDigit(digits, digitChar);
+  }
+  return canAppendDateDigit(digits.slice(DATE_INPUT_MAX_DIGITS), digitChar);
+};
+
+export const normalizeRangeDateDigits = (rawDigits) => {
+  let result = "";
+  for (const ch of String(rawDigits ?? "").replace(/\D/g, "")) {
+    if (!canAppendRangeDateDigit(result, ch)) break;
+    result += ch;
+    if (result.length >= RANGE_INPUT_MAX_DIGITS) break;
+  }
+  return result;
+};
+
+/** Formats digit stream as DD/MM/YYYY – DD/MM/YYYY. */
+export const formatRangeDdMmYyyyInput = (digits, separator = DEFAULT_RANGE_SEPARATOR) => {
+  const startDigits = digits.slice(0, DATE_INPUT_MAX_DIGITS);
+  const endDigits = digits.slice(DATE_INPUT_MAX_DIGITS);
+  const start = formatDdMmYyyyInput(startDigits);
+  if (!endDigits.length) return start;
+  // Pad visual start to full mask width once end typing begins
+  const startVisual = startDigits.length === DATE_INPUT_MAX_DIGITS
+    ? start
+    : formatDdMmYyyyInput(startDigits);
+  return `${startVisual}${separator}${formatDdMmYyyyInput(endDigits)}`;
+};
+
+export const getRangeMaskGhostSuffix = (digits, separator = DEFAULT_RANGE_SEPARATOR) => {
+  const slots = [
+    "D", "D", "/", "M", "M", "/", "Y", "Y", "Y", "Y",
+    separator,
+    "D", "D", "/", "M", "M", "/", "Y", "Y", "Y", "Y",
+  ];
+  let digitIndex = 0;
+  let startAt = -1;
+  for (let i = 0; i < slots.length; i++) {
+    const slot = slots[i];
+    if (slot === "D" || slot === "M" || slot === "Y") {
+      if (digitIndex < digits.length) {
+        digitIndex++;
+      } else if (startAt === -1) {
+        startAt = i;
+      }
+    }
+  }
+  if (startAt === -1) return "";
+  return slots.slice(startAt).join("");
+};
+
+/** Parse up to 16 digits into a range value. Incomplete halves become null. */
+export const parseRangeDigitsToValue = (digits) => {
+  const startDigits = digits.slice(0, DATE_INPUT_MAX_DIGITS);
+  const endDigits = digits.slice(DATE_INPUT_MAX_DIGITS);
+  const start = startDigits.length === DATE_INPUT_MAX_DIGITS
+    ? parseDigitsToIso(startDigits)
+    : null;
+  const end = endDigits.length === DATE_INPUT_MAX_DIGITS
+    ? parseDigitsToIso(endDigits)
+    : null;
+  if (startDigits.length > 0 && startDigits.length < DATE_INPUT_MAX_DIGITS && !start) {
+    return { start: null, end: null, incomplete: true };
+  }
+  if (endDigits.length > 0 && endDigits.length < DATE_INPUT_MAX_DIGITS && !end) {
+    return { start, end: null, incomplete: true };
+  }
+  if (startDigits.length === DATE_INPUT_MAX_DIGITS && !start) {
+    return { start: null, end: null, incomplete: true };
+  }
+  if (endDigits.length === DATE_INPUT_MAX_DIGITS && !end) {
+    return { start, end: null, incomplete: true };
+  }
+  return { start, end, incomplete: false };
+};
+
+export const isoRangeToDraftDigits = (value) => {
+  const start = isoToDraftDigits(value?.start);
+  const end = isoToDraftDigits(value?.end);
+  if (!start && !end) return "";
+  if (start && !end) return start;
+  if (!start && end) return end;
+  return `${start}${end}`;
+};
