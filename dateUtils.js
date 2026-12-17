@@ -42,6 +42,20 @@ export const parseIsoDate = (text) => {
   return trimmed;
 };
 
+/** Compare Hebrew dates by year/month only (−1 / 0 / 1). */
+export const compareHebrewMonth = (a, b) => {
+  if (a.getFullYear() !== b.getFullYear()) return a.getFullYear() - b.getFullYear();
+  return a.getMonth() - b.getMonth();
+};
+
+/** First day of the Hebrew month for an ISO date. */
+export const isoToHebrewMonthStart = (iso) => {
+  const date = isoToLocalDate(iso);
+  if (!date) return null;
+  const h = new HDate(date);
+  return new HDate(1, h.getMonth(), h.getFullYear());
+};
+
 export const addHebrewMonths = (hdate, offset) => {
   let month = hdate.getMonth();
   let year = hdate.getFullYear();
