@@ -4,10 +4,13 @@ import { FaCaretDown } from "react-icons/fa";
 import { HDate } from "@hebcal/core";
 import {
   addHebrewMonths,
+  compareHebrewMonth,
   formatHebrewDate,
   hebrewDayToIso,
   isIsoDisabled,
   isIsoInRange,
+  isoToHebrewMonthStart,
+  isoToLocalDate,
   moveHebrewDay,
   resolveDayMeta,
 } from "./dateUtils";
@@ -144,10 +147,18 @@ const CalendarPopup = ({
   const [showGregorianPicker, setShowGregorianPicker] = useState(false);
   const [focusedDay, setFocusedDay] = useState(null);
   const [hoverIso, setHoverIso] = useState(null);
+  const [endPanelHDate, setEndPanelHDate] = useState(null);
+  const [completeRangePinned, setCompleteRangePinned] = useState(false);
   const [pickerTouched, setPickerTouched] = useState({ month: false, year: false });
   const gregorianMonths = labels.gregorianMonths?.length === 12
     ? labels.gregorianMonths
     : DEFAULT_GREGORIAN_MONTHS;
+  const rangeFromLabel = labels.rangeFrom || "מ־";
+  const rangeToLabel = labels.rangeTo || "עד־";
+  /** After start is chosen (dual only): lock "from" panel; navigate only "to" panel. */
+  const isStartPanelLocked = Boolean(isDualCalendars && rangeStart && !rangeEnd);
+  const isCompleteRangePinned = Boolean(isDualCalendars && rangeStart && rangeEnd && completeRangePinned);
+  const isFromPanelLocked = isStartPanelLocked || isCompleteRangePinned;
 
   const calendarDialogLabel = labels.calendarDialog
     || (isRangeMode ? "בחירת טווח תאריכים עברי" : "בחירת תאריך עברי");
@@ -207,23 +218,116 @@ const CalendarPopup = ({
     el?.focus?.();
   }, [focusedDay, currentHDate, showMonthYearPicker, showGregorianPicker]);
 
+  const startMonthFloor = useMemo(
+    () => (rangeStart ? isoToHebrewMonthStart(rangeStart) : null),
+    [rangeStart],
+  );
+
+  const startPanelHDate = useMemo(() => {
+    if ((isStartPanelLocked || isCompleteRangePinned) && startMonthFloor) return startMonthFloor;
+    return currentHDate;
+  }, [currentHDate, isCompleteRangePinned, isStartPanelLocked, startMonthFloor]);
+
+  const clampEndPanelToFloor = useCallback((hdate) => {
+    if (!startMonthFloor) return hdate;
+    return compareHebrewMonth(hdate, startMonthFloor) < 0 ? startMonthFloor : hdate;
+  }, [startMonthFloor]);
+
+  const endPanelDisplayHDate = useMemo(() => {
+    if (!isDualCalendars) return null;
+    // Complete range: pin "to" panel on the end month (may equal the start month)
+    if (isCompleteRangePinned) {
+      return endPanelHDate || isoToHebrewMonthStart(rangeEnd) || addHebrewMonths(currentHDate, 1);
+    }
+    // Paired mode: always consecutive months
+    if (!isStartPanelLocked) {
+      return addHebrewMonths(currentHDate, 1);
+    }
+    // Locked mode: independent "to" panel, default to the month after start
+    const fallback = startMonthFloor
+      ? addHebrewMonths(startMonthFloor, 1)
+      : addHebrewMonths(currentHDate, 1);
+    const candidate = endPanelHDate || fallback;
+    return clampEndPanelToFloor(candidate);
+  }, [
+    clampEndPanelToFloor,
+    currentHDate,
+    endPanelHDate,
+    isCompleteRangePinned,
+    isDualCalendars,
+    isStartPanelLocked,
+    rangeEnd,
+    startMonthFloor,
+  ]);
+
+  const navigateMonths = useCallback((delta) => {
+    setTransitionDirection(delta > 0 ? "forward" : "backward");
+    if (isCompleteRangePinned) {
+      setCompleteRangePinned(false);
+      setCurrentHDate(addHebrewMonths(startPanelHDate, delta));
+      return;
+    }
+    if (isStartPanelLocked) {
+      setEndPanelHDate((prev) => {
+        const base = prev
+          || (startMonthFloor ? addHebrewMonths(startMonthFloor, 1) : null)
+          || addHebrewMonths(currentHDate, 1);
+        return clampEndPanelToFloor(addHebrewMonths(base, delta));
+      });
+      return;
+    }
+    setCurrentHDate(addHebrewMonths(currentHDate, delta));
+  }, [
+    clampEndPanelToFloor,
+    currentHDate,
+    isCompleteRangePinned,
+    isStartPanelLocked,
+    setCurrentHDate,
+    setTransitionDirection,
+    startMonthFloor,
+    startPanelHDate,
+  ]);
+
+  const lockedStartRef = useRef(null);
+  useEffect(() => {
+    if (!isDualCalendars) return;
+    if (rangeStart && rangeEnd) {
+      const startMonth = isoToHebrewMonthStart(rangeStart);
+      const endMonth = isoToHebrewMonthStart(rangeEnd);
+      if (!startMonth || !endMonth) return;
+      setCurrentHDate(startMonth);
+      setEndPanelHDate(endMonth);
+      setCompleteRangePinned(true);
+      lockedStartRef.current = null;
+      return;
+    }
+    setCompleteRangePinned(false);
+    if (rangeStart && !rangeEnd) {
+      const floor = isoToHebrewMonthStart(rangeStart);
+      if (!floor) return;
+      setCurrentHDate(floor);
+      if (lockedStartRef.current !== rangeStart) {
+        lockedStartRef.current = rangeStart;
+        setEndPanelHDate(addHebrewMonths(floor, 1));
+      }
+      return;
+    }
+    lockedStartRef.current = null;
+    setEndPanelHDate(null);
+  }, [isDualCalendars, rangeEnd, rangeStart, setCurrentHDate]);
+
   useEffect(() => {
     const el = calendarBodyRef.current;
     if (!el) return undefined;
     const onWheel = (event) => {
       if (showMonthYearPicker || showGregorianPicker) return;
       event.preventDefault();
-      if (event.deltaY > 0) {
-        setTransitionDirection("forward");
-        setCurrentHDate(addHebrewMonths(currentHDate, 1));
-      } else if (event.deltaY < 0) {
-        setTransitionDirection("backward");
-        setCurrentHDate(addHebrewMonths(currentHDate, -1));
-      }
+      if (event.deltaY > 0) navigateMonths(1);
+      else if (event.deltaY < 0) navigateMonths(-1);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [currentHDate, setCurrentHDate, setTransitionDirection, showGregorianPicker, showMonthYearPicker]);
+  }, [navigateMonths, showGregorianPicker, showMonthYearPicker]);
 
   const handlePopupKeyDown = (event) => {
     if (event.key !== "Tab" || !popupRef.current) return;
@@ -309,11 +413,6 @@ const CalendarPopup = ({
     return { start: end, end: rangeStart, isPreview: Boolean(previewEnd) };
   }, [isRangeMode, previewEnd, rangeEnd, rangeStart]);
 
-  const rightHDate = useMemo(
-    () => (isDualCalendars ? addHebrewMonths(currentHDate, 1) : null),
-    [currentHDate, isDualCalendars],
-  );
-
   const buildDaysArray = (hdate) => {
     const firstOfMonth = new HDate(1, hdate.getMonth(), hdate.getFullYear());
     const firstWeekday = firstOfMonth.getDay();
@@ -326,6 +425,21 @@ const CalendarPopup = ({
   const monthTitle = (hdate) => (
     `${hebrewMonths[hdate.getMonth() - 1]} ${new HDate(1, hdate.getMonth(), hdate.getFullYear()).renderGematriya().split(" ").pop()}`
   );
+
+  const panelMonthCaption = (hdate, panelRole) => {
+    const iso = panelRole === "from" ? rangeStart : panelRole === "to" ? rangeEnd : null;
+    const date = isoToLocalDate(iso);
+    if (date) {
+      const selectedH = new HDate(date);
+      if (
+        selectedH.getMonth() === hdate.getMonth()
+        && selectedH.getFullYear() === hdate.getFullYear()
+      ) {
+        return formatHebrewDate(selectedH);
+      }
+    }
+    return monthTitle(hdate);
+  };
 
   const dayKeyDelta = (key) => {
     const forward = dir === "rtl" ? -1 : 1;
@@ -379,32 +493,43 @@ const CalendarPopup = ({
     todayHDate.getFullYear()
   );
   const todayBlocked = isIsoDisabled(todayIso, minDate, maxDate, isDateDisabled);
+  // Month/year pickers edit the navigable panel (end panel when start is locked)
+  const pickerFocusHDate = (isStartPanelLocked || isCompleteRangePinned) && endPanelDisplayHDate
+    ? endPanelDisplayHDate
+    : currentHDate;
   const selectableYears = getSelectableYearList(
-    currentHDate.getFullYear(),
+    pickerFocusHDate.getFullYear(),
     minDate,
     maxDate,
     hebrewYearFromIso,
   );
-  const focusGregorian = gregorianDateForHebrewDay(1, currentHDate.getMonth(), currentHDate.getFullYear());
+  const focusGregorian = gregorianDateForHebrewDay(
+    1,
+    pickerFocusHDate.getMonth(),
+    pickerFocusHDate.getFullYear(),
+  );
   const selectableGregorianYears = getSelectableYearList(
     focusGregorian.getFullYear(),
     minDate,
     maxDate,
     gregorianYearFromIso,
   );
-  const gregorianBarLabel = formatGregorianBarLabel(currentHDate, gregorianMonths);
+  const gregorianBarLabel = formatGregorianBarLabel(
+    isDualCalendars ? startPanelHDate : currentHDate,
+    gregorianMonths,
+  );
   const chooseMonthYearLabel = labels.chooseMonthYear || "בחירת חודש ושנה";
   const chooseGregorianMonthYearLabel = labels.chooseGregorianMonthYear || chooseMonthYearLabel;
 
   const hebrewPickerMonths = hebrewMonths.map((monthName, i) => ({
     id: i + 1,
     label: monthName,
-    selected: currentHDate.getMonth() === i + 1,
+    selected: pickerFocusHDate.getMonth() === i + 1,
   }));
   const hebrewPickerYears = selectableYears.map((year) => ({
     id: year,
     label: new HDate(1, 1, year).renderGematriya().split(" ").pop(),
-    selected: currentHDate.getFullYear() === year,
+    selected: pickerFocusHDate.getFullYear() === year,
     dataYear: year,
   }));
   const gregorianPickerMonths = gregorianMonths.map((monthName, monthIndex) => ({
@@ -420,8 +545,32 @@ const CalendarPopup = ({
     dataYear: year,
   }));
 
+  const applyHebrewMonthYear = (month, year) => {
+    const next = new HDate(1, month, year);
+    if (isCompleteRangePinned) {
+      setCompleteRangePinned(false);
+      setCurrentHDate(next);
+      return;
+    }
+    if (isStartPanelLocked) {
+      setEndPanelHDate(clampEndPanelToFloor(next));
+      return;
+    }
+    setCurrentHDate(next);
+  };
+
   const applyGregorianMonthYear = (monthIndex, year) => {
-    setCurrentHDate(new HDate(new Date(year, monthIndex, 1, 12)));
+    const next = new HDate(new Date(year, monthIndex, 1, 12));
+    if (isCompleteRangePinned) {
+      setCompleteRangePinned(false);
+      setCurrentHDate(new HDate(1, next.getMonth(), next.getFullYear()));
+      return;
+    }
+    if (isStartPanelLocked) {
+      setEndPanelHDate(clampEndPanelToFloor(new HDate(1, next.getMonth(), next.getFullYear())));
+      return;
+    }
+    setCurrentHDate(next);
   };
 
   const openHebrewPicker = () => {
@@ -447,7 +596,14 @@ const CalendarPopup = ({
     textAlign: "center",
   };
 
-  const renderDayCell = (day, cellKey, month, year, isPrimary) => {
+  const sameMonthDualView = Boolean(
+    isDualCalendars &&
+    startPanelHDate &&
+    endPanelDisplayHDate &&
+    compareHebrewMonth(startPanelHDate, endPanelDisplayHDate) === 0
+  );
+
+  const renderDayCell = (day, cellKey, month, year, isPrimary, panelRole = null) => {
     if (!day) return <div key={cellKey} role="gridcell" />;
     const iso = hebrewDayToIso(day, month, year);
     const dayDisabled = isIsoDisabled(iso, minDate, maxDate, isDateDisabled);
@@ -464,8 +620,11 @@ const CalendarPopup = ({
       selectedHDate.getDate() === day &&
       selectedHDate.getMonth() === month &&
       selectedHDate.getFullYear() === year;
-    const isRangeStart = isRangeMode && rangeStart === iso;
-    const isRangeEnd = isRangeMode && rangeEnd === iso;
+    const isActualRangeStart = isRangeMode && rangeStart === iso;
+    const isActualRangeEnd = isRangeMode && rangeEnd === iso;
+    const splitSameMonthEndpoints = sameMonthDualView && Boolean(rangeStart && rangeEnd && rangeStart !== rangeEnd);
+    const isRangeStart = isActualRangeStart && !(splitSameMonthEndpoints && panelRole === "to");
+    const isRangeEnd = isActualRangeEnd && !(splitSameMonthEndpoints && panelRole === "from");
     const isPreviewEndpoint = Boolean(visualRange.isPreview) && previewEnd === iso;
     const isRangeEndpoint = isRangeStart || isRangeEnd;
     const isInRange = isRangeMode && isIsoInRange(iso, visualRange.start, visualRange.end);
@@ -567,14 +726,29 @@ const CalendarPopup = ({
     );
   };
 
-  const renderMonthGrid = (hdate, { isPrimary = true, showPanelTitle = false } = {}) => {
+  const renderMonthGrid = (hdate, {
+    isPrimary = true,
+    showPanelTitle = false,
+    panelLabel = null,
+    locked = false,
+    panelRole = null,
+  } = {}) => {
     const month = hdate.getMonth();
     const year = hdate.getFullYear();
     const weekRows = chunkWeeks(buildDaysArray(hdate));
     return (
-      <div className={["rhdp-month-panel", isDualCalendars && "rhdp-month-panel-dual"].filter(Boolean).join(" ")}>
+      <div
+        className={[
+          "rhdp-month-panel",
+          isDualCalendars && "rhdp-month-panel-dual",
+          locked && "rhdp-month-panel-locked",
+        ].filter(Boolean).join(" ")}
+      >
         {showPanelTitle && (
-          <div className="rhdp-month-panel-title" aria-hidden="true">{monthTitle(hdate)}</div>
+          <div className="rhdp-month-panel-title" aria-hidden="true">
+            {panelLabel ? <span className="rhdp-range-panel-label">{panelLabel}</span> : null}
+            <span>{panelMonthCaption(hdate, panelRole)}</span>
+          </div>
         )}
         <div
           key={hdate.toString()}
@@ -598,7 +772,14 @@ const CalendarPopup = ({
           </div>
           {weekRows.map((week, rowIndex) => (
             <div key={`week-${rowIndex}`} role="row" style={rowStyle}>
-              {week.map((day, colIndex) => renderDayCell(day, `d-${rowIndex}-${colIndex}`, month, year, isPrimary))}
+              {week.map((day, colIndex) => renderDayCell(
+                day,
+                `d-${rowIndex}-${colIndex}`,
+                month,
+                year,
+                isPrimary,
+                panelRole,
+              ))}
             </div>
           ))}
         </div>
@@ -607,13 +788,14 @@ const CalendarPopup = ({
   };
 
   const hebrewMonthActionLabel = labels.chooseMonthYear || "בחירת חודש ושנה";
-  const hebrewMonthButtonLabel = isDualCalendars && rightHDate
-    ? `${monthTitle(currentHDate)} – ${monthTitle(rightHDate)}, ${hebrewMonthActionLabel}`
+  const dualHeaderTitle = isDualCalendars && endPanelDisplayHDate
+    ? `${monthTitle(startPanelHDate)} – ${monthTitle(endPanelDisplayHDate)}`
+    : monthTitle(currentHDate);
+  const hebrewMonthButtonLabel = isDualCalendars && endPanelDisplayHDate
+    ? `${dualHeaderTitle}, ${hebrewMonthActionLabel}`
     : `${monthTitle(currentHDate)}, ${hebrewMonthActionLabel}`;
   const gregorianMonthButtonLabel = `${gregorianBarLabel}, ${chooseGregorianMonthYearLabel}`;
-  const monthLiveLabel = isDualCalendars && rightHDate
-    ? `${monthTitle(currentHDate)} – ${monthTitle(rightHDate)}`
-    : monthTitle(currentHDate);
+  const monthLiveLabel = dualHeaderTitle;
 
   return (
     <>
@@ -672,11 +854,7 @@ const CalendarPopup = ({
               aria-expanded={showMonthYearPicker}
               aria-label={hebrewMonthButtonLabel}
             >
-              <span aria-hidden="true">
-                {isDualCalendars && rightHDate
-                  ? `${monthTitle(currentHDate)} – ${monthTitle(rightHDate)}`
-                  : monthTitle(currentHDate)}
-              </span>
+              <span aria-hidden="true">{dualHeaderTitle}</span>
               <FaCaretDown aria-hidden="true" />
             </button>
             <div style={{ display: "flex", gap: 6 }}>
@@ -684,10 +862,7 @@ const CalendarPopup = ({
                 type="button"
                 className="arrowBtn icon-tooltip"
                 aria-label={labels.nextMonth || "חודש הבא"}
-                onClick={() => {
-                  setTransitionDirection("forward");
-                  setCurrentHDate(addHebrewMonths(currentHDate, 1));
-                }}
+                onClick={() => navigateMonths(1)}
                 style={{
                   background: "transparent",
                   border: "none",
@@ -706,10 +881,7 @@ const CalendarPopup = ({
                 type="button"
                 className="arrowBtn icon-tooltip"
                 aria-label={labels.prevMonth || "חודש קודם"}
-                onClick={() => {
-                  setTransitionDirection("backward");
-                  setCurrentHDate(addHebrewMonths(currentHDate, -1));
-                }}
+                onClick={() => navigateMonths(-1)}
                 style={{
                   background: "transparent",
                   border: "none",
@@ -752,10 +924,10 @@ const CalendarPopup = ({
               years={hebrewPickerYears}
               yearColumnRef={yearScrollRef}
               onSelectMonth={(month) => {
-                setCurrentHDate(new HDate(1, month, currentHDate.getFullYear()));
+                applyHebrewMonthYear(month, pickerFocusHDate.getFullYear());
               }}
               onSelectYear={(year) => {
-                setCurrentHDate(new HDate(1, currentHDate.getMonth(), year));
+                applyHebrewMonthYear(pickerFocusHDate.getMonth(), year);
               }}
               onClose={() => setShowMonthYearPicker(false)}
               onTouchedChange={setPickerTouched}
@@ -780,10 +952,22 @@ const CalendarPopup = ({
             />
           )}
 
-          {isDualCalendars && rightHDate ? (
+          {isDualCalendars && endPanelDisplayHDate ? (
             <div className="rhdp-dual-months">
-              {renderMonthGrid(currentHDate, { isPrimary: true, showPanelTitle: true })}
-              {renderMonthGrid(rightHDate, { isPrimary: false, showPanelTitle: true })}
+              {renderMonthGrid(startPanelHDate, {
+                isPrimary: true,
+                showPanelTitle: true,
+                panelLabel: rangeFromLabel,
+                locked: isFromPanelLocked,
+                panelRole: "from",
+              })}
+              {renderMonthGrid(endPanelDisplayHDate, {
+                isPrimary: false,
+                showPanelTitle: true,
+                panelLabel: rangeToLabel,
+                locked: false,
+                panelRole: "to",
+              })}
             </div>
           ) : (
             renderMonthGrid(currentHDate, { isPrimary: true, showPanelTitle: false })

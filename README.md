@@ -16,7 +16,7 @@ A beautiful and functional Hebrew date picker component for React with full Hebr
 | <img src="https://raw.githubusercontent.com/Es-Mes/react-hebrew-datepicker/main/screenshots/demo.gif" alt="Hebrew DatePicker Demo" width="330" /> | <img src="https://raw.githubusercontent.com/Es-Mes/react-hebrew-datepicker/main/screenshots/show-gregorian.png" alt="Shared Hebrew + Gregorian calendar" width="330" /> |
 
 
-*New in 1.3: date range picker + marked days · 1.2: keyboard + a11y · 1.1: `showGregorian`*
+*New in 1.3: date range picker + marked days · 1.3.1: dual-range from/to panels · 1.2: keyboard + a11y · 1.1: `showGregorian`*
 
 ## New in 1.3 / חדש ב־1.3
 
@@ -26,9 +26,9 @@ A beautiful and functional Hebrew date picker component for React with full Hebr
 
 ### Date range picker / בורר טווח תאריכים
 
-One field showing `start – …` after the first pick, then `start – end`. Default **two months side by side** (`calendars={2}`); use `calendars={1}` for a single month. After start is chosen, hovering another day previews the range. Second click confirms end (auto-swaps if needed). Keyboard: `DD/MM/YYYY – DD/MM/YYYY`.
+One field showing `start – …` after the first pick, then `start – end`. Default **two months side by side** (`calendars={2}`); use `calendars={1}` for a single month. In dual mode (RTL): **from** on the right, **to** on the left. After start is chosen, the from-panel locks and only the to-panel navigates (not before the start month). Reopening the calendar returns to the selected dates. Under the from/to tags, the caption shows the chosen day once it is selected (for example `ז טבת תשפ״ז`). Hover previews the range; second click confirms end. Keyboard: `DD/MM/YYYY – DD/MM/YYYY`.
 
-שדה אחד. ברירת מחדל: **שני לוחות** זה לצד זה (`calendars={2}`); אפשר `calendars={1}`. אחרי בחירת התחלה — הובר מציג תצוגה מקדימה של הטווח; לחיצה שנייה סוגרת. הקלדה כמו בבורר היחיד.
+שדה אחד. ברירת מחדל: **שני לוחות** (`calendars={2}`; אפשר `1`). ב־RTL: **מ־** בימין, **עד־** בשמאל. אחרי התחלה — מ־ ננעל ורק עד־ גולל. בפתיחה מחדש הלוח חוזר לתאריכים שנבחרו, ומתחת לתגיות מופיע גם היום שנבחר. הובר לטווח; לחיצה שנייה סוגרת.
 
 ```jsx
 import HebrewDatePicker, { HebrewDateRangePicker } from 'react-hebrew-datepicker';
@@ -331,7 +331,7 @@ Same practical props as the single picker (`minDate`, `maxDate`, `isDateDisabled
 | `calendars`    | `1 \| 2`             | Month panels in the popup. Default `2` (side by side). Use `1` for a single month |
 | `ariaInvalid` / `ariaDescribedBy` | same as single | Forwarded to the focusable input |
 
-`labels.rangeSeparator` (default ` – `) is used in the Hebrew display and the keyboard mask. Same calendar a11y improvements apply (shared `CalendarPopup`).
+`labels.rangeSeparator` (default ` – `) is used in the Hebrew display and the keyboard mask. Dual panels use `labels.rangeFrom` (default `מ־`) and `labels.rangeTo` (default `עד־`). Same calendar a11y improvements apply (shared `CalendarPopup`).
 
 ### Usage Modes / מצבי שימוש
 

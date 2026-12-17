@@ -28,6 +28,10 @@ export interface DatePickerLabels {
     weekdays?: string[];
     /** Separator between start and end in range display / keyboard mask. Default ` – ` */
     rangeSeparator?: string;
+    /** Dual-range panel label for the start month (default `מ־`) */
+    rangeFrom?: string;
+    /** Dual-range panel label for the end month (default `עד־`) */
+    rangeTo?: string;
 }
 
 export interface HebrewDatePickerProps {

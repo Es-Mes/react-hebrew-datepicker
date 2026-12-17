@@ -179,7 +179,7 @@ function App() {
             <h2>בורר טווח תאריכים</h2>
           </div>
           <p className="section-lead">
-            שדה אחד · שני לוחות או לוח אחד · תצוגה מקדימה בהובר · הקלדה{' '}
+            שדה אחד · שני לוחות (מ־ ננעל אחרי התחלה, עד־ גולל) או לוח אחד · הובר · הקלדה{' '}
             <span className="rhdp-ltr-embed" dir="ltr">DD/MM/YYYY – DD/MM/YYYY</span>
           </p>
           <div className="demo-container">

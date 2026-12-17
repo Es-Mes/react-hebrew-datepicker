@@ -91,8 +91,12 @@ const HebrewDatePicker = ({
   const openCalendar = useCallback((openerEl) => {
     if (disabled) return;
     returnFocusRef.current = openerEl || calendarButtonRef.current;
+    const iso = isControlled ? value : internalValue;
+    const date = isoToLocalDate(iso) ?? new Date();
+    setCurrentHDate(new HDate(date));
+    setShowMonthYearPicker(false);
     setShowCalendar(true);
-  }, [disabled]);
+  }, [disabled, internalValue, isControlled, value]);
 
   const toggleCalendar = useCallback((openerEl) => {
     if (disabled) return;

@@ -233,11 +233,35 @@
 }
 
 .rhdp-month-panel-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
   text-align: center;
   font-size: 13px;
   font-weight: 700;
   color: var(--rhdp-primary, #4da6ff);
   margin-bottom: 6px;
+  line-height: 1.25;
+}
+
+.rhdp-range-panel-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.4rem;
+  padding: 0.22rem 0.85rem;
+  border-radius: 999px;
+  background: var(--rhdp-primary, #4da6ff);
+  color: var(--rhdp-on-primary, #ffffff);
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
+.rhdp-month-panel-locked .rhdp-month-panel-title {
+  opacity: 0.85;
 }
 
 .rhdp-popup-dual {

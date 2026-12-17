@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-17
+
+### Changed
+- Dual range calendars (`calendars={2}`): after choosing start, the **from** panel locks on that month; arrows/wheel/month pickers move only the **to** panel (not before the start month). Same-month ranges allowed.
+- Dual panels labeled `מ־` / `עד־` (`labels.rangeFrom` / `labels.rangeTo`), with larger pill tags
+- After a date is chosen, the caption under each dual-panel tag includes the selected day (for example `ז טבת תשפ״ז`)
+- Reopening either picker returns to the selected date; a complete dual range reopens on the start and end months
+- A complete same-month range shows that month on both panels: start emphasized on the from side, end on the to side
+
 ## [1.3.0] - 2026-12-14
 
 ### Added
